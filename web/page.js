@@ -194,7 +194,7 @@ async function order(id) {
 
 let visit = 0;
 export async function go() {
-  const mine = ++visit, [page, ...rest] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
+  const mine = ++visit, [page, ...rest] = location.hash.replace(/^#\/?/, '').split('/').map(part => { try { return decodeURIComponent(part); } catch { return part; } });
   document.querySelector('#search input').value = page === 's' ? rest[0] : '';
   try {
     const paint = await ({ '': () => shelf({}), popular: () => shelf({ popular: true }), c: () => shelf({ category: rest[0] }), s: () => shelf({ q: rest[0] }), p: () => product(rest[0]), cart, checkout, orders, o: () => order(rest[0]),
