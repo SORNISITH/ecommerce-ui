@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="{{.Config.Lang}}" data-theme="{{.Config.Theme}}" style="--scale:{{.Config.Scale}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Config.Title}}</title>
+<link rel="stylesheet" href="{{.Base}}/page.css">
+{{if .CSS}}<style>{{.CSS}}</style>{{end}}
+</head>
+<body>
+<a class="skip" href="#main">{{.Skip}}</a>
+<header>
+  <a class="name" href="#/">{{.Config.Title}}</a>
+  <form id="search" role="search"><input type="search" name="q" placeholder="{{.Search}}" aria-label="{{.Search}}" autocomplete="off"></form>
+  <nav>{{if .Config.HomeURL}}<a href="{{.Config.HomeURL}}">{{.Home}}</a>{{end}}<a href="#/orders">{{.Orders}}</a>{{if .Config.AccountURL}}<a href="{{.Config.AccountURL}}" data-user hidden>{{.Account}}</a>{{end}}<a href="#/admin" id="manage" hidden>{{.Manage}}</a><a class="cart" href="#/cart">{{.Cart}} <b id="count" hidden></b></a>{{if .Config.LoginURL}}<a href="{{.Config.LoginURL}}" id="enter" hidden>{{.SignIn}}</a>{{end}}{{if .Config.LogoutURL}}<form method="post" action="{{.Config.LogoutURL}}" data-user hidden><button>{{.SignOut}}</button></form>{{end}}</nav>
+</header>
+<main id="main" tabindex="-1"></main>
+<div id="note" role="status" hidden></div>
+<script type="application/json" id="settings">{{.Settings}}</script>
+<script type="module" src="{{.Base}}/page.js"></script>
+</body>
+</html>

@@ -1,0 +1,172 @@
+// Package ecommerceui:
+//
+//	ui := ecommerceui.New(ecommerceui.Config{Router: r, API: "/api/shop", LoginURL: "/login"})
+//	err := ui.Init()
+//
+// Routes: GET /shop  GET /shop/:file
+// In ecommerce: ecommerce.Config{UI: ecommerceui.New(ecommerceui.Config{Prefix: "/shop", Lang: "km"})}
+// Custom: Config{Title: "My shop", CSS: ":root{--primary:#a30}", Texts: map[string]string{"Add to cart": "Buy"}}
+package ecommerceui
+
+import (
+	"bytes"
+	"embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"html/template"
+	"maps"
+	"net/http"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+)
+
+//go:embed web
+var webFS embed.FS
+
+var pageTemplate = template.Must(template.ParseFS(webFS, "web/page.html"))
+
+// Config [Public]: settings and dependencies.
+type Config struct {
+	Router gin.IRouter // not needed with ecommerce.Config{UI: ui}
+	// Prefix: "/shop" (default)
+	Prefix string
+	// API: "/api/shop" (default)
+	API string
+	// LoginURL: "/login" -> sign-in link
+	LoginURL string
+	// HomeURL: "/" -> link to the rest of the app
+	HomeURL string
+	// AccountURL: "/account" -> link to the account page
+	AccountURL string
+	// LogoutURL: "/api/logout" -> sign-out button
+	LogoutURL string
+	// Title: "Shop" (default)
+	Title string
+	// Lang: "en" (default) | "km"
+	Lang string
+	// Texts: {"Add to cart": "Buy"} -> changes a text, the key is the English one
+	Texts map[string]string
+	// Files: "/api/files" -> upload images and show small ones with file-api
+	Files string
+	// Addresses: "/api/addresses" -> choose a saved address of address-api
+	Addresses string
+	// Extra: []string{"coupon"} -> more fields at the checkout, sent as data of the order
+	Extra []string
+	// Theme: "auto" (default) | "light" | "dark"
+	Theme string
+	// Scale: 1.5 (default) -> size of everything, 0.5 to 3; small screens keep 1
+	Scale float64
+	// CSS: ":root{--primary:#a30}" -> added to the page
+	CSS string
+}
+
+// Host [Public]: settings from ecommerce; used for empty Config fields.
+type Host struct {
+	Prefix, API, LoginURL string
+	Currency              string              // "USD"
+	Online                bool                // true -> online payment is offered
+	Admin                 bool                // true -> the admin routes exist
+	Flow                  map[string][]string // {"pending": {"packed", "cancelled"}}
+	Conditions            []string            // []string{"new", "used"}
+}
+
+// Module [Public]: shop pages.
+type Module struct{ config Config }
+
+// New [Public]: creates the module.
+func New(config Config) *Module { return &Module{config: config} }
+
+// Init [Public]: mounts the page.
+func (m *Module) Init() error {
+	if m.config.Router == nil {
+		return errors.New("ecommerce-ui: Router is required")
+	}
+	return m.Mount(m.config.Router, Host{Admin: true})
+}
+
+// Mount [Public]: mounts the page with the settings of ecommerce.
+func (m *Module) Mount(router gin.IRouter, host Host) error {
+	c := m.config
+	for _, f := range []struct {
+		field          *string
+		host, fallback string
+	}{
+		{&c.Prefix, host.Prefix, "/shop"},
+		{&c.API, host.API, "/api/shop"},
+		{&c.LoginURL, host.LoginURL, ""},
+		{&c.Title, "", "Shop"},
+		{&c.Lang, "", "en"},
+		{&c.Theme, "", "auto"},
+		{&host.Currency, "", "USD"},
+	} {
+		if *f.field == "" {
+			*f.field = f.host
+		}
+		if *f.field == "" {
+			*f.field = f.fallback
+		}
+	}
+	c.Prefix = strings.TrimRight(c.Prefix, "/")
+	if c.Scale == 0 {
+		c.Scale = 1.5
+	}
+	if c.Theme != "auto" && c.Theme != "light" && c.Theme != "dark" {
+		return fmt.Errorf("ecommerce-ui: unknown Theme %q", c.Theme)
+	}
+	if !(c.Scale >= 0.5 && c.Scale <= 3) {
+		return errors.New("ecommerce-ui: Scale must be 0.5 to 3")
+	}
+	texts := map[string]string{}
+	if c.Lang != "en" {
+		source, err := webFS.ReadFile("web/" + c.Lang + ".json")
+		if err != nil {
+			return fmt.Errorf("ecommerce-ui: unknown Lang %q", c.Lang)
+		}
+		if err := json.Unmarshal(source, &texts); err != nil {
+			return fmt.Errorf("ecommerce-ui: %s.json: %w", c.Lang, err)
+		}
+	}
+	maps.Copy(texts, c.Texts)
+	text := func(key string) string {
+		if t := texts[key]; t != "" {
+			return t
+		}
+		return key
+	}
+	base := basePath(router) + c.Prefix
+	var page bytes.Buffer
+	if err := pageTemplate.Execute(&page, map[string]any{
+		"Config": c, "CSS": template.CSS(c.CSS), "Base": base,
+		"Search": text("Search"), "Cart": text("Cart"), "Orders": text("Orders"), "Manage": text("Manage"), "Skip": text("Go to the content"), "Home": text("Home"), "Account": text("Account"), "SignIn": text("Sign in"), "SignOut": text("Sign out"),
+		"Settings": map[string]any{
+			"api": c.API, "login": c.LoginURL, "lang": c.Lang, "files": c.Files, "addresses": c.Addresses, "extra": c.Extra, "texts": texts,
+			"currency": host.Currency, "online": host.Online, "admin": host.Admin, "flow": host.Flow, "conditions": host.Conditions,
+		},
+	}); err != nil {
+		return fmt.Errorf("ecommerce-ui: %w", err)
+	}
+	router.GET(c.Prefix, func(g *gin.Context) { g.Data(http.StatusOK, "text/html; charset=utf-8", page.Bytes()) })
+	router.GET(c.Prefix+"/:file", serveFile)
+	return nil
+}
+
+// serveFile [Route]: GET /shop/:file
+func serveFile(c *gin.Context) {
+	name := c.Param("file")
+	if name != "page.js" && name != "admin.js" && name != "page.css" {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	c.Header("Cache-Control", "no-cache")
+	c.FileFromFS("web/"+name, http.FS(webFS))
+}
+
+// basePath [Private]: returns the address of a router group, "" for the main router.
+func basePath(router gin.IRouter) string {
+	if group, ok := router.(interface{ BasePath() string }); ok {
+		return strings.TrimRight(group.BasePath(), "/")
+	}
+	return ""
+}

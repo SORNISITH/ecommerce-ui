@@ -1,0 +1,66 @@
+# ecommerce-ui: Shop pages for Go
+
+Ready pages for a shop: products, search, cart, checkout, orders, and a part for the seller. It talks to the API of `ecommerce`. English and Khmer, light and dark, phone and desktop.
+
+![ecommerce-ui](screenshot.png)
+
+## Configuration
+
+`ecommerce` uses these pages by default. To change them:
+
+```go
+ui := ecommerceui.New(ecommerceui.Config{Prefix: "/shop", Title: "My shop", Lang: "km"})
+err := ecommerce.New(ecommerce.Config{Router: r, Auth: auth, DB: db.DB, UI: ui /* ... */}).Init()
+```
+
+Alone:
+
+```go
+err := ecommerceui.New(ecommerceui.Config{Router: r, API: "/api/shop", LoginURL: "/login"}).Init()
+```
+
+### Config
+
+| Field | Type | Default |
+| --- | --- | --- |
+| `Router` | `gin.IRouter` | needed for `Init`, not with `ecommerce.Config{UI: ui}` |
+| `Prefix` | `string` | `"/shop"`; in `ecommerce`: `"/api/shop/ui"` |
+| `API` | `string` | `"/api/shop"` |
+| `LoginURL` | `string` | none; in `ecommerce`: the login page of `auth-api` |
+| `LogoutURL` `AccountURL` `HomeURL` | `string` | none; links on top |
+| `Title` | `string` | `"Shop"` |
+| `Lang` | `string` | `"en"`, `"km"` |
+| `Texts` | `map[string]string` | none; changes a text, the key is the English one |
+| `Files` | `string` | none; `"/api/files"`: upload and small images with `file-api` |
+| `Addresses` | `string` | none; `"/api/addresses"`: saved addresses of `address-api` |
+| `Extra` | `[]string` | none; more fields at the checkout |
+| `Theme` | `string` | `"auto"`, `"light"`, `"dark"` |
+| `Scale` | `float64` | `1.5`; `0.5` to `3`; small screens keep `1` |
+| `CSS` | `string` | none; added to the page |
+
+## Custom
+
+```go
+ecommerceui.Config{
+	CSS:   ":root{--primary:#a33b00}",
+	Texts: map[string]string{"Add to cart": "Buy", "coupon": "Coupon code"},
+	Extra: []string{"coupon"}, // order.Data["coupon"] in ecommerce.Config{Quote}
+}
+```
+
+Colors: `--bg` `--ink` `--muted` `--line` `--soft` `--primary` `--on` `--bad`, font: `--font`.
+
+## API
+
+- `ecommerceui.New(config Config) *Module`
+- `(m *Module) Init() error`
+- `(m *Module) Mount(router gin.IRouter, host Host) error`: called by `ecommerce`
+
+## Endpoints
+
+| Method | Path | Returns |
+| --- | --- | --- |
+| `GET` | `/shop` | page |
+| `GET` | `/shop/page.js` `/shop/admin.js` `/shop/page.css` | files of the page |
+
+Links inside: `#/` `#/popular` `#/c/:category` `#/s/:search` `#/p/:product` `#/cart` `#/checkout` `#/orders` `#/o/:order` `#/admin`.
