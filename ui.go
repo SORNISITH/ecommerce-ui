@@ -17,6 +17,7 @@ import (
 	"html/template"
 	"maps"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -52,7 +53,11 @@ type Config struct {
 	Files string
 	// Addresses: "/api/addresses" -> choose a saved address of address-api
 	Addresses string
-	// Extra: []string{"coupon"} -> more fields at the checkout, sent as data of the order
+	// Coupons: "/api/coupons" -> coupon page for the owner and a coupon field at the checkout (order.Data["coupon"])
+	Coupons string
+	// Invoices: "/api/shop/invoices" -> link to the PDF of an order, {Invoices}/{order ID}
+	Invoices string
+	// Extra: []string{"gift"} -> more fields at the checkout, sent as data of the order
 	Extra []string
 	// Theme: "auto" (default) | "light" | "dark"
 	Theme string
@@ -118,6 +123,9 @@ func (m *Module) Mount(router gin.IRouter, host Host) error {
 	if !(c.Scale >= 0.5 && c.Scale <= 3) {
 		return errors.New("ecommerce-ui: Scale must be 0.5 to 3")
 	}
+	if c.Coupons != "" && !slices.Contains(c.Extra, "coupon") {
+		c.Extra = append(slices.Clone(c.Extra), "coupon")
+	}
 	texts := map[string]string{}
 	if c.Lang != "en" {
 		source, err := webFS.ReadFile("web/" + c.Lang + ".json")
@@ -141,7 +149,7 @@ func (m *Module) Mount(router gin.IRouter, host Host) error {
 		"Config": c, "CSS": template.CSS(c.CSS), "Base": base,
 		"Search": text("Search"), "Cart": text("Cart"), "Orders": text("Orders"), "Manage": text("Manage"), "Skip": text("Go to the content"), "Home": text("Home"), "Account": text("Account"), "SignIn": text("Sign in"), "SignOut": text("Sign out"),
 		"Settings": map[string]any{
-			"api": c.API, "login": c.LoginURL, "lang": c.Lang, "files": c.Files, "addresses": c.Addresses, "extra": c.Extra, "texts": texts,
+			"api": c.API, "login": c.LoginURL, "lang": c.Lang, "files": c.Files, "addresses": c.Addresses, "coupons": c.Coupons, "invoices": c.Invoices, "extra": c.Extra, "texts": texts,
 			"currency": host.Currency, "online": host.Online, "admin": host.Admin, "flow": host.Flow, "conditions": host.Conditions,
 		},
 	}); err != nil {

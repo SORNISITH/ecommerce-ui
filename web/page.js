@@ -144,7 +144,7 @@ async function checkout() {
   const saved = set.addresses ? await api('GET', '/' + set.addresses).catch(e => { if (e instanceof SignIn) throw e; return []; }) : [];
   const sum = h('dl'), send = h('button', { class: 'primary' }, t('Place the order'));
   const fields = parts.map(([name, label], i) => h('label', {}, t(label), h('input', { name, required: i < 3, maxlength: 200, value: saved[0]?.[name] ?? (name === 'country' ? 'Cambodia' : '') })));
-  const extra = (set.extra || []).map(name => h('label', {}, t(name), h('input', { name: 'data.' + name, maxlength: 200 })));
+  const extra = (set.extra || []).map(name => h('label', {}, set.texts[name] || name[0].toUpperCase() + name.slice(1), h('input', { name: 'data.' + name, maxlength: 200 })));
   let total;
   const read = () => {
     const form = new FormData(page), out = { address: {}, data: {}, payment: form.get('payment'), note: form.get('note') };
@@ -192,7 +192,7 @@ async function orders() {
 }
 export const details = (o, actions) => h('div', { class: 'two' }, h('div', {}, box(t('Order'),
   h('p', {}, state(o.status), ', ', o.paid_at ? t('paid') : t('not paid'), o.tracking && `, ${o.courier} ${o.tracking}`),
-  h('p', {}, o.address.name, ', ', o.address.phone, h('br'), parts.slice(2).map(([k]) => o.address[k]).filter(Boolean).join(', ')), o.note && h('p', {}, o.note),
+  h('p', {}, o.address.name, ', ', o.address.phone, h('br'), parts.slice(2).map(([k]) => o.address[k]).filter(Boolean).join(', ')), o.note && h('p', {}, o.note), set.invoices && h('p', {}, h('a', { href: `${set.invoices}/${o.id}` }, t('Invoice (PDF)'))),
   Object.entries(o.data).map(([k, v]) => h('p', {}, t(k), ': ', String(v)))),
   box(t('History'), h('table', {}, h('tbody', {}, o.history.map(s => h('tr', {}, h('td', {}, date(s.created_at)), h('td', {}, t(s.status)), h('td', {}, s.note)))))), actions),
 h('div', { class: 'sum' }, h('dl', {}, o.items.map(i => [h('dt', {}, `${i.quantity} × ${i.product_name} ${i.variant_name}`), h('dd', {}, money(i.price_cents * i.quantity))]), o.fees.map(f => [h('dt', {}, t(f.name)), h('dd', {}, money(f.cents))]), h('dt', { class: 'total' }, t('Total')), h('dd', { class: 'total' }, money(o.total_cents)))));

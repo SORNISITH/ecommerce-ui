@@ -33,6 +33,8 @@ err := ecommerceui.New(ecommerceui.Config{Router: r, API: "/api/shop", LoginURL:
 | `Texts` | `map[string]string` | none; changes a text, the key is the English one |
 | `Files` | `string` | none; `"/api/files"`: upload and small images with `file-api` |
 | `Addresses` | `string` | none; `"/api/addresses"`: saved addresses of `address-api` |
+| `Coupons` | `string` | none; `"/api/coupons"`: coupon page and field at the checkout, `order.Data["coupon"]`, with `coupon-api` |
+| `Invoices` | `string` | none; `"/api/shop/invoices"`: link to the PDF of an order |
 | `Extra` | `[]string` | none; more fields at the checkout |
 | `Theme` | `string` | `"auto"`, `"light"`, `"dark"` |
 | `Scale` | `float64` | `1.5`; `0.5` to `3`; small screens keep `1` |
@@ -44,7 +46,7 @@ err := ecommerceui.New(ecommerceui.Config{Router: r, API: "/api/shop", LoginURL:
 ecommerceui.Config{
 	CSS:   ":root{--primary:#a33b00}",
 	Texts: map[string]string{"Add to cart": "Buy", "coupon": "Coupon code"},
-	Extra: []string{"coupon"}, // order.Data["coupon"] in ecommerce.Config{Quote}
+	Extra: []string{"gift"}, // order.Data["gift"] in ecommerce.Config{Quote}
 }
 ```
 
@@ -72,4 +74,4 @@ ecommerceui.Config{CSS: themeui.Dracula.CSS()}   // only this one
 | `GET` | `/shop` | page |
 | `GET` | `/shop/page.js` `/shop/admin.js` `/shop/page.css` | files of the page |
 
-Links inside: `#/` `#/popular` `#/c/:category` `#/s/:search` `#/p/:product` `#/cart` `#/checkout` `#/orders` `#/o/:order` `#/admin`.
+Links inside: `#/` `#/popular` `#/c/:category` `#/s/:search` `#/p/:product` `#/cart` `#/checkout` `#/orders` `#/o/:order` `#/admin` `#/admin/sales` `#/admin/coupons`.

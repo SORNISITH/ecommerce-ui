@@ -1,6 +1,6 @@
 import { set, t, h, money, date, say, api, run, show, box, picture, more, state, details, go, forgetCategories } from './page.js';
 
-const tabs = now => h('nav', { class: 'tabs' }, [['', 'Orders'], ['products', 'Products'], ['categories', 'Categories']].map(([path, name]) => h('a', { href: '#/admin/' + path, 'aria-current': path === now ? 'page' : null }, t(name))));
+const tabs = now => h('nav', { class: 'tabs' }, [['', 'Orders'], ['sales', 'Sales'], ['products', 'Products'], ['categories', 'Categories'], ...(set.coupons ? [['coupons', 'Coupons']] : [])].map(([path, name]) => h('a', { href: '#/admin/' + path, 'aria-current': path === now ? 'page' : null }, t(name))));
 const whole = set.currency === 'KHR', shown = cents => whole ? cents : (cents / 100).toFixed(2), cents = text => Math.round(Number(text) * (whole ? 1 : 100));
 const table = (head, body) => h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, head.map(name => h('th', { class: ['Total', 'Price', 'Stock', 'Products'].includes(name) && !head.includes('SKU') ? 'num' : null }, name && t(name))))), body));
 
@@ -21,9 +21,9 @@ async function order(id) {
   const form = h('form', { onsubmit: run(async e => {
     const status = e.submitter.value;
     if (status === 'paid') await api('POST', `/admin/orders/${o.id}/paid`, { ref: form.elements.note.value });
-    else await api('POST', `/admin/orders/${o.id}/status`, { status, note: form.elements.note.value, courier: form.elements.courier.value, tracking: form.elements.tracking.value });
+    else await api('POST', `/admin/orders/${o.id}/status`, { status, note: form.elements.note.value, courier: form.elements.courier.value, tracking: form.elements.tracking.value, restock: status === 'returned' && !!form.elements.restock?.checked });
     say(t('Saved')); go();
-  }) }, box(t('Next step'), h('div', { class: 'pair' }, h('label', {}, t('Courier'), h('input', { name: 'courier', value: o.courier })), h('label', {}, t('Tracking number'), h('input', { name: 'tracking', value: o.tracking }))), h('label', {}, t('Note'), h('input', { name: 'note' })),
+  }) }, box(t('Next step'), h('div', { class: 'pair' }, h('label', {}, t('Courier'), h('input', { name: 'courier', value: o.courier })), h('label', {}, t('Tracking number'), h('input', { name: 'tracking', value: o.tracking }))), h('label', {}, t('Note'), h('input', { name: 'note' })), next.includes('returned') && h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'restock' }), t('Returned: put the items back in stock')),
   h('div', { class: 'row' }, next.map(s => h('button', { value: s, class: s === 'cancelled' ? 'bad' : 'primary', disabled: waits && s !== 'cancelled' }, t(s))), !o.paid_at && h('button', { value: 'paid' }, t('Mark as paid')))));
   return () => show(t('Order') + ' ' + o.id.slice(0, 8).toUpperCase(), tabs(''), details(o, form));
 }
@@ -83,4 +83,32 @@ async function categories() {
   return () => show(t('Categories'), tabs('categories'), form, table(['Name', 'Inside', 'Products', ''], h('tbody', {}, all.map(c => h('tr', {}, h('td', {}, c.name), h('td', {}, names[c.parent_id] || ''), h('td', { class: 'num' }, c.products),
     h('td', { class: 'num' }, h('button', { class: 'bad', type: 'button', onclick: run(async () => { if (confirm(t('Delete this category? Its products stay.'))) { await api('DELETE', '/admin/categories/' + c.id); done(); } }) }, t('Delete'))))))));
 }
-export const admin = ([page = '', id]) => ({ '': orders, o: () => order(id), products, p: () => product(id), categories }[page] || orders)();
+async function sales(days = '30') {
+  const [all, low] = await Promise.all([api('GET', '/admin/sales?days=' + encodeURIComponent(days)), api('GET', '/admin/stock?most=5')]);
+  const top = Math.max(1, ...all.days.map(d => d.cents)), day = d => new Date(d.day + 'T00:00').toLocaleDateString(set.lang, { dateStyle: 'medium' });
+  const said = d => `${day(d)}: ${money(d.cents)}, ${d.orders} ${t('Orders').toLowerCase()}`;
+  const tip = h('p', { class: 'muted', role: 'status' }, t('Point at a bar to see the day.'));
+  const chart = h('div', { class: 'bars', role: 'img', 'aria-label': t('Income per day') + ': ' + money(all.cents), onmouseleave: () => { tip.textContent = t('Point at a bar to see the day.'); } },
+    all.days.map(d => { const bar = h('span', { onmouseenter: () => { tip.textContent = said(d); }, onclick: () => { tip.textContent = said(d); } }, h('i')); bar.firstChild.style.height = d.cents / top * 100 + '%'; return bar; }));
+  return () => show(t('Sales'), tabs('sales'), h('label', { class: 'short' }, t('Time'), h('select', { onchange: e => { location.hash = '#/admin/sales/' + e.target.value; } }, ['7', '30', '90', '365'].map(n => h('option', { value: n, selected: n === days }, t('{n} days', { n }))))),
+    box(t('Income per day'), h('p', { class: 'price big' }, money(all.cents)), h('p', { class: 'muted' }, all.orders + ' ' + t('Orders').toLowerCase()), chart, h('div', { class: 'ends' }, h('span', {}, day(all.days[0])), h('span', {}, day(all.days.at(-1)))), tip,
+      h('details', {}, h('summary', {}, t('Show the numbers')), table(['Date', 'Orders', 'Total'], h('tbody', {}, all.days.filter(d => d.orders).reverse().map(d => h('tr', {}, h('td', {}, day(d)), h('td', {}, d.orders), h('td', { class: 'num price' }, money(d.cents)))))))),
+    h('div', { class: 'halves' }, box(t('Best products'), all.best.length ? table(['Name', 'Quantity', 'Total'], h('tbody', {}, all.best.map(p => h('tr', {}, h('td', {}, p.name), h('td', {}, p.quantity), h('td', { class: 'num price' }, money(p.cents)))))) : h('p', { class: 'muted' }, t('No orders yet.'))),
+      box(t('Buy again soon'), low.length ? table(['Name', 'Stock'], h('tbody', {}, low.map(v => h('tr', {}, h('td', {}, h('a', { href: '#/admin/p/' + v.product_id }, `${v.product} ${v.variant}`)), h('td', { class: 'num' + (v.stock < 1 ? ' bad' : '') }, v.stock))))) : h('p', { class: 'muted' }, t('Everything has more than 5 left.')))));
+}
+async function coupons() {
+  const at = '/' + set.coupons, all = await api('GET', at), num = name => Number(form.elements[name].value) || 0;
+  const time = (name, end) => form.elements[name].value ? new Date(form.elements[name].value + (end ? 'T23:59:59.999' : 'T00:00')).getTime() : 0;
+  const input = (name, label, more) => h('label', {}, t(label), h('input', { name, ...more }));
+  const number = { type: 'number', min: 0 };
+  const form = h('form', { class: 'panel in', onsubmit: run(async () => {
+    const percent = form.elements.kind.value === 'percent';
+    await api('POST', at, { code: form.elements.code.value, percent: percent ? num('value') : 0, cents: percent ? 0 : cents(num('value')), min_cents: cents(num('least')), most: num('most'), per_user: num('per_user'), starts_at: time('starts'), ends_at: time('ends', true) });
+    say(t('Saved')); go();
+  }) }, h('div', { class: 'pair' }, input('code', 'Code', { required: true, maxlength: 40, placeholder: 'NEW10' }), h('label', {}, t('Kind'), h('select', { name: 'kind' }, h('option', { value: 'percent' }, t('Percent')), h('option', { value: 'cents' }, set.currency))), input('value', 'Discount', { ...number, step: 'any', required: true }), input('least', 'Cart from', { ...number, step: 'any' }),
+    input('most', 'Uses, empty = no limit', number), input('per_user', 'Uses of one person', number), input('starts', 'First day', { type: 'date' }), input('ends', 'Last day', { type: 'date' })), h('button', { class: 'primary' }, t('Save the coupon')));
+  const until = c => c.ends_at ? new Date(c.ends_at).toLocaleDateString(set.lang, { dateStyle: 'medium' }) : '';
+  return () => show(t('Coupons'), tabs('coupons'), form, table(['Code', 'Discount', 'Cart from', 'Used', 'Last day', ''], h('tbody', {}, all.map(c => h('tr', {}, h('td', {}, h('b', {}, c.code)), h('td', {}, c.percent ? c.percent + ' %' : money(c.cents)), h('td', {}, c.min_cents ? money(c.min_cents) : ''), h('td', {}, c.used + (c.most ? ' / ' + c.most : '')), h('td', { class: c.ends_at && c.ends_at < Date.now() ? 'bad' : '' }, until(c)),
+    h('td', { class: 'num' }, h('button', { class: 'bad', type: 'button', onclick: run(async () => { if (confirm(t('Delete this coupon?'))) { await api('DELETE', at + '/' + encodeURIComponent(c.code)); go(); } }) }, t('Delete'))))))));
+}
+export const admin = ([page = '', id]) => ({ '': orders, o: () => order(id), products, p: () => product(id), categories, sales: () => sales(id), coupons }[page] || orders)();
