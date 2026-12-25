@@ -50,6 +50,15 @@ ecommerceui.Config{
 
 Colors: `--bg` `--page` `--ink` `--muted` `--line` `--soft` `--primary` `--on` `--bad` `--good`, bar on top: `--bar` `--bar-ink` `--gold`, font: `--font`.
 
+## Theme
+
+Colors, font, gap, corners, borders and shadows come from [theme-ui](https://github.com/SORNISITH/theme-ui). Without it: the default look, light or dark.
+
+```go
+themeui.New(themeui.Config{Router: router, Theme: themeui.Nord}).Init() // all UI modules
+ecommerceui.Config{CSS: themeui.Dracula.CSS()}   // only this one
+```
+
 ## API
 
 - `ecommerceui.New(config Config) *Module`
