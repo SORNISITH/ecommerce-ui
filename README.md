@@ -48,7 +48,7 @@ ecommerceui.Config{
 }
 ```
 
-Colors: `--bg` `--ink` `--muted` `--line` `--soft` `--primary` `--on` `--bad`, font: `--font`.
+Colors: `--bg` `--page` `--ink` `--muted` `--line` `--soft` `--primary` `--on` `--bad` `--good`, bar on top: `--bar` `--bar-ink` `--gold`, font: `--font`.
 
 ## API
 

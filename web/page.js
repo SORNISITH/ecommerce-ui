@@ -51,6 +51,8 @@ export const picture = (url, name, width = 400) => {
   const small = set.files && url.startsWith(set.files + '/') ? `${url}?w=${width}` : url;
   return h('img', { class: 'pic', src: small, alt: name, loading: 'lazy' });
 };
+// box: a panel with a grey head.
+export const box = (title, ...children) => h('section', { class: 'panel' }, h('h2', {}, title), h('div', { class: 'in' }, children));
 const showCount = n => { count.textContent = n; count.hidden = !n; };
 export const more = (load, box, row) => {
   const button = h('button', { class: 'more', type: 'button', onclick: run(async () => { await add(); }) }, t('Show more'));
@@ -68,6 +70,10 @@ let categories;
 const loadCategories = async () => categories ??= await api('GET', '/categories');
 export const forgetCategories = () => { categories = undefined; };
 
+const tile = p => h('li', {}, h('a', { href: '#/p/' + encodeURIComponent(p.slug) },
+  picture(p.images[0], p.name), h('span', { class: 'price' }, money(p.price_cents)), h('span', { class: 'title' }, p.name),
+  p.stock < 1 ? h('span', { class: 'bad' }, t('Sold out')) : p.brand && h('span', { class: 'muted' }, p.brand)));
+const to = c => '#/c/' + encodeURIComponent(c.slug);
 async function shelf({ category = '', q = '', popular = false }) {
   const all = await loadCategories(), now = all.find(c => c.slug === category);
   const inside = all.filter(c => c.parent_id === (now?.id || ''));
@@ -75,18 +81,23 @@ async function shelf({ category = '', q = '', popular = false }) {
   const link = (href, text, on) => h('a', { href, 'aria-current': on ? 'page' : null }, text);
   const list = h('ul', { class: 'shelf' });
   const query = cursor => new URLSearchParams({ q, category, sort: popular ? 'popular' : '', cursor });
-  const pages = more(cursor => api('GET', '/products?' + query(cursor)), list, p => h('li', {}, h('a', { href: '#/p/' + encodeURIComponent(p.slug) },
-    picture(p.images[0], p.name), h('span', { class: 'title' }, p.name), h('span', { class: 'muted' }, p.brand),
-    h('span', { class: 'price' }, money(p.price_cents)), p.stock < 1 && h('span', { class: 'bad' }, t('Sold out')))));
-  const found = await pages.add();
+  const pages = more(cursor => api('GET', '/products?' + query(cursor)), list, tile);
+  // The front page: one sliding row for each category, then the new products.
+  const front = !q && !category && !popular ? inside.slice(0, 6) : [];
+  const [found, ...rows] = await Promise.all([pages.add(), ...front.map(async c => [c, (await api('GET', '/products?' + new URLSearchParams({ category: c.slug }))).items])]);
   const title = q ? t('Results for "{q}"', { q }) : now?.name || (popular ? t('Popular') : t('New products'));
-  return () => show(title, !q && h('div', { class: 'cats' },
-    link('#/', t('New'), !now && !popular), link('#/popular', t('Popular'), popular), near.map(c => link('#/c/' + encodeURIComponent(c.slug), c.name, c === now))),
-  found ? [list, pages.button] : h('p', { class: 'empty' }, t('Nothing found.')));
+  return () => {
+    show(title, !q && h('nav', { class: 'cats', 'aria-label': t('Categories') },
+      link('#/', t('New'), !now && !popular), link('#/popular', t('Popular'), popular), near.map(c => link(to(c), c.name, c === now))),
+    rows.filter(([, items]) => items.length > 3).map(([c, items]) => h('section', { class: 'row-of' }, h('h2', {}, h('a', { href: to(c) }, c.name), h('a', { href: to(c) }, t('All'))), h('ul', { class: 'slide' }, items.slice(0, 16).map(tile)))),
+    found ? [list, pages.button] : h('p', { class: 'empty' }, t('Nothing found.')));
+    // The title stands right above its products.
+    if (found) list.before(main.querySelector('h1'));
+  };
 }
 
 async function product(slug) {
-  const p = await api('GET', '/products/' + encodeURIComponent(slug));
+  const [p, all] = await Promise.all([api('GET', '/products/' + encodeURIComponent(slug)), loadCategories()]), kind = all.find(c => c.id === p.category_id);
   let variant = p.variants.find(v => v.stock > 0) || p.variants[0];
   const price = h('p', { class: 'price' }), state = h('p', { class: 'muted' });
   const quantity = h('input', { class: 'qty', type: 'number', min: 1, value: 1, required: true, 'aria-label': t('Quantity') });
@@ -101,14 +112,14 @@ async function product(slug) {
     big.replaceChildren(picture(url, p.name, 800));
   } }, picture(url, '', 200))));
   choose(variant);
-  return () => show(p.name, h('div', { class: 'product' }, h('div', {}, big, thumbs), h('form', { onsubmit: run(async () => {
+  return () => { show(p.name, h('p', { class: 'crumbs' }, h('a', { href: '#/' }, t('Products')), kind && [' / ', h('a', { href: to(kind) }, kind.name)]), h('div', { class: 'product' }, h('div', { class: 'look' }, big, thumbs), h('div', {}, h('form', { onsubmit: run(async () => {
     showCount((await api('POST', '/cart', { variant_id: variant.id, quantity: Number(quantity.value) })).quantity);
     say(t('Added to the cart'));
-  }) }, h('p', { class: 'muted' }, p.brand), price,
+  }) }, p.brand && h('p', { class: 'brand' }, p.brand), price,
   p.variants.length > 1 && h('fieldset', { class: 'options', 'aria-label': t('Options') }, p.variants.map(v => h('label', {}, h('input', { type: 'radio', name: 'variant', checked: v === variant, disabled: v.stock < 1, onchange: () => choose(v) }), v.name || v.sku))),
-  state, h('div', { class: 'row' }, quantity, buy), h('p', { class: 'text' }, p.description),
+  state, h('div', { class: 'row buy' }, quantity, buy)), p.description && box(t('Description'), h('p', { class: 'text' }, p.description)),
   Object.keys(p.data).length > 0 && h('table', {}, h('tbody', {}, Object.entries(p.data).map(([k, v]) => h('tr', {}, h('th', {}, t(k)), h('td', {}, String(v))))))
-  )));
+  ))); price.before(main.querySelector('h1')); };
 }
 
 async function cart() {
@@ -117,8 +128,8 @@ async function cart() {
     showCount(c.quantity);
     if (!c.items.length) return show(t('Cart'), h('p', { class: 'empty' }, t('The cart is empty.')), h('p', { class: 'empty' }, h('a', { class: 'btn', href: '#/' }, t('Look at the products'))));
     const change = (item, quantity) => run(async () => { try { paint(await api('PUT', '/cart/' + item.variant_id, { quantity: quantity() })); } catch (e) { paint(c); throw e; } });
-    show(t('Cart'), h('div', { class: 'two' }, h('div', { class: 'scroll' }, h('table', {}, h('tbody', {}, c.items.map(i => h('tr', {},
-      h('td', { class: 'hide' }, picture(i.image, i.product_name, 200)),
+    show(t('Cart'), h('div', { class: 'two' }, h('div', {}, h('table', { class: 'lines' }, h('tbody', {}, c.items.map(i => h('tr', {},
+      h('td', {}, picture(i.image, i.product_name, 200)),
       h('td', {}, h('a', { href: '#/p/' + encodeURIComponent(i.product_slug) }, i.product_name), h('div', { class: 'muted' }, [i.variant_name, money(i.price_cents)].filter(Boolean).join(', ')), i.stock < i.quantity && h('div', { class: 'bad' }, t('Only {n} left', { n: i.stock }))),
       h('td', {}, h('input', { class: 'qty', type: 'number', min: 1, max: 999, value: i.quantity, 'aria-label': t('Quantity') + ' ' + i.product_name, onchange: e => { const n = e.target.valueAsNumber; change(i, () => n)(e); } })),
       h('td', { class: 'num price' }, money(i.price_cents * i.quantity)),
@@ -159,11 +170,11 @@ async function checkout() {
     try { order = await api('POST', '/orders', { ...read(), total_cents: total }); } catch (e) { if (e.status === 409) setTimeout(quote); throw e; }
     showCount(0);
     if (order.payment === 'online') await pay(order); else location.hash = '#/o/' + order.id;
-  }) }, h('div', {},
+  }) }, h('div', {}, box(t('Address'),
     saved.length > 1 && h('label', {}, t('Saved addresses'), h('select', { onchange: e => { for (const [name] of parts) page.elements[name].value = saved[e.target.value][name]; } }, saved.map((a, i) => h('option', { value: String(i) }, [a.label, a.line].filter(Boolean).join(', '))))),
-    fields.slice(0, 3), h('div', { class: 'pair' }, fields.slice(3)), h('label', {}, t('Note for the shop'), h('input', { name: 'note', maxlength: 1000 })), extra,
-    h('h2', {}, t('Payment')), h('label', { class: 'check' }, h('input', { type: 'radio', name: 'payment', value: 'cash', checked: true }), t('Pay when it arrives')),
-    set.online && h('label', { class: 'check' }, h('input', { type: 'radio', name: 'payment', value: 'online' }), t('Pay online now'))),
+    fields.slice(0, 3), h('div', { class: 'pair' }, fields.slice(3)), h('label', {}, t('Note for the shop'), h('input', { name: 'note', maxlength: 1000 })), extra),
+    box(t('Payment'), h('label', { class: 'check' }, h('input', { type: 'radio', name: 'payment', value: 'cash', checked: true }), t('Pay when it arrives')),
+    set.online && h('label', { class: 'check' }, h('input', { type: 'radio', name: 'payment', value: 'online' }), t('Pay online now')))),
   h('div', { class: 'sum' }, sum, send));
   if (!(await api('GET', '/cart')).items.length) return cart();
   return () => { show(t('Checkout'), page); quote(); };
@@ -179,11 +190,11 @@ async function orders() {
   const found = await pages.add();
   return () => show(t('Orders'), found ? [h('div', { class: 'scroll' }, h('table', {}, body)), pages.button] : h('p', { class: 'empty' }, t('No orders yet.')));
 }
-export const details = (o, actions) => h('div', { class: 'two' }, h('div', {},
+export const details = (o, actions) => h('div', { class: 'two' }, h('div', {}, box(t('Order'),
   h('p', {}, state(o.status), ', ', o.paid_at ? t('paid') : t('not paid'), o.tracking && `, ${o.courier} ${o.tracking}`),
   h('p', {}, o.address.name, ', ', o.address.phone, h('br'), parts.slice(2).map(([k]) => o.address[k]).filter(Boolean).join(', ')), o.note && h('p', {}, o.note),
-  Object.entries(o.data).map(([k, v]) => h('p', {}, t(k), ': ', String(v))),
-  h('h2', {}, t('History')), h('table', {}, h('tbody', {}, o.history.map(s => h('tr', {}, h('td', {}, date(s.created_at)), h('td', {}, t(s.status)), h('td', {}, s.note))))), actions),
+  Object.entries(o.data).map(([k, v]) => h('p', {}, t(k), ': ', String(v)))),
+  box(t('History'), h('table', {}, h('tbody', {}, o.history.map(s => h('tr', {}, h('td', {}, date(s.created_at)), h('td', {}, t(s.status)), h('td', {}, s.note)))))), actions),
 h('div', { class: 'sum' }, h('dl', {}, o.items.map(i => [h('dt', {}, `${i.quantity} × ${i.product_name} ${i.variant_name}`), h('dd', {}, money(i.price_cents * i.quantity))]), o.fees.map(f => [h('dt', {}, t(f.name)), h('dd', {}, money(f.cents))]), h('dt', { class: 'total' }, t('Total')), h('dd', { class: 'total' }, money(o.total_cents)))));
 async function order(id) {
   const o = await api('GET', '/orders/' + encodeURIComponent(id)), open = o.status === 'pending' && !o.paid_at;
@@ -199,7 +210,9 @@ export async function go() {
   try {
     const paint = await ({ '': () => shelf({}), popular: () => shelf({ popular: true }), c: () => shelf({ category: rest[0] }), s: () => shelf({ q: rest[0] }), p: () => product(rest[0]), cart, checkout, orders, o: () => order(rest[0]),
       admin: async () => (await import('./admin.js')).admin(rest) }[page] || (() => { throw new Error(t('Page not found')); }))();
-    if (mine === visit) paint();
+    if (mine !== visit) return;
+    document.body.className = page === 'admin' ? 'desk' : '';
+    paint();
   } catch (error) {
     if (mine !== visit) return;
     if (error instanceof SignIn) signIn(); else show(error.message, h('a', { class: 'btn', href: '#/' }, t('Look at the products')));

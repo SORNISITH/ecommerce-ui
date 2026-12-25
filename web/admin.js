@@ -1,6 +1,6 @@
-import { set, t, h, money, date, say, api, run, show, picture, more, state, details, go, forgetCategories } from './page.js';
+import { set, t, h, money, date, say, api, run, show, box, picture, more, state, details, go, forgetCategories } from './page.js';
 
-const tabs = now => h('div', { class: 'cats' }, [['', 'Orders'], ['products', 'Products'], ['categories', 'Categories']].map(([path, name]) => h('a', { href: '#/admin/' + path, 'aria-current': path === now ? 'page' : null }, t(name))));
+const tabs = now => h('nav', { class: 'tabs' }, [['', 'Orders'], ['products', 'Products'], ['categories', 'Categories']].map(([path, name]) => h('a', { href: '#/admin/' + path, 'aria-current': path === now ? 'page' : null }, t(name))));
 const whole = set.currency === 'KHR', shown = cents => whole ? cents : (cents / 100).toFixed(2), cents = text => Math.round(Number(text) * (whole ? 1 : 100));
 const table = (head, body) => h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, head.map(name => h('th', { class: ['Total', 'Price', 'Stock', 'Products'].includes(name) && !head.includes('SKU') ? 'num' : null }, name && t(name))))), body));
 
@@ -11,9 +11,9 @@ async function orders() {
   const row = o => h('tr', {}, h('td', {}, h('a', { href: '#/admin/o/' + o.id }, o.id.slice(0, 8).toUpperCase())), h('td', {}, date(o.created_at)), h('td', {}, o.address.name), h('td', {}, state(o.status)), h('td', {}, o.paid_at ? t('paid') : t('not paid')), h('td', { class: 'num price' }, money(o.total_cents)));
   let pages = more(load, body, row);
   await pages.add();
-  const box = h('div', {}, table(['Order', 'Date', 'Name', 'Status', 'Payment', 'Total'], body), pages.button);
+  const list = h('div', {}, table(['Order', 'Date', 'Name', 'Status', 'Payment', 'Total'], body), pages.button);
   const states = [...new Set(Object.entries(set.flow || {}).flat(2))];
-  return () => show(t('Orders'), tabs(''), h('label', { class: 'short' }, t('Status'), h('select', { onchange: run(async e => { status = e.target.value; body.replaceChildren(); const old = pages.button; pages = more(load, body, row); old.replaceWith(pages.button); await pages.add(); }) }, h('option', { value: '' }, t('All')), states.map(s => h('option', { value: s }, t(s))))), box);
+  return () => show(t('Orders'), tabs(''), h('label', { class: 'short' }, t('Status'), h('select', { onchange: run(async e => { status = e.target.value; body.replaceChildren(); const old = pages.button; pages = more(load, body, row); old.replaceWith(pages.button); await pages.add(); }) }, h('option', { value: '' }, t('All')), states.map(s => h('option', { value: s }, t(s))))), list);
 }
 async function order(id) {
   const o = await api('GET', '/admin/orders/' + encodeURIComponent(id)), next = (set.flow || {})[o.status] || [];
@@ -23,8 +23,8 @@ async function order(id) {
     if (status === 'paid') await api('POST', `/admin/orders/${o.id}/paid`, { ref: form.elements.note.value });
     else await api('POST', `/admin/orders/${o.id}/status`, { status, note: form.elements.note.value, courier: form.elements.courier.value, tracking: form.elements.tracking.value });
     say(t('Saved')); go();
-  }) }, h('h2', {}, t('Next step')), h('div', { class: 'pair' }, h('label', {}, t('Courier'), h('input', { name: 'courier', value: o.courier })), h('label', {}, t('Tracking number'), h('input', { name: 'tracking', value: o.tracking }))), h('label', {}, t('Note'), h('input', { name: 'note' })),
-  h('div', { class: 'row' }, next.map(s => h('button', { value: s, class: s === 'cancelled' ? 'bad' : 'primary', disabled: waits && s !== 'cancelled' }, t(s))), !o.paid_at && h('button', { value: 'paid' }, t('Mark as paid'))));
+  }) }, box(t('Next step'), h('div', { class: 'pair' }, h('label', {}, t('Courier'), h('input', { name: 'courier', value: o.courier })), h('label', {}, t('Tracking number'), h('input', { name: 'tracking', value: o.tracking }))), h('label', {}, t('Note'), h('input', { name: 'note' })),
+  h('div', { class: 'row' }, next.map(s => h('button', { value: s, class: s === 'cancelled' ? 'bad' : 'primary', disabled: waits && s !== 'cancelled' }, t(s))), !o.paid_at && h('button', { value: 'paid' }, t('Mark as paid')))));
   return () => show(t('Order') + ' ' + o.id.slice(0, 8).toUpperCase(), tabs(''), details(o, form));
 }
 async function products() {
@@ -67,10 +67,10 @@ async function product(id) {
       variants: [...rows.children].map(row => ({ id: row.dataset.id, hidden: row.hiddenVariant, name: get(row, 'name'), sku: get(row, 'sku'), condition: get(row, 'condition'), price_cents: cents(get(row, 'price')), stock: Number(get(row, 'stock')) })) });
     say(t('Saved'));
     if (fresh) location.hash = '#/admin/p/' + saved.id; else go();
-  }) }, h('label', {}, t('Name'), h('input', { name: 'name', value: p.name, required: true, maxlength: 200 })),
+  }) }, box(t('Product'), h('label', {}, t('Name'), h('input', { name: 'name', value: p.name, required: true, maxlength: 200 })),
   h('div', { class: 'pair' }, h('label', {}, t('Brand'), h('input', { name: 'brand', value: p.brand, maxlength: 200 })), h('label', {}, t('Category'), h('select', { name: 'category' }, h('option', { value: '' }, '–'), categories.map(c => h('option', { value: c.id, selected: c.id === p.category_id }, c.name))))),
-  h('label', {}, t('Description'), h('textarea', { name: 'description' }, p.description)), h('label', {}, t('Images, one link on each line'), images), upload && h('label', {}, t('Upload images'), upload),
-  h('h2', {}, t('Options')), table(['Option', 'SKU', 'Condition', 'Price', 'Stock', ''], rows), h('p', {}, h('button', { type: 'button', onclick: () => addRow({ name: '', sku: '', stock: 0, price_cents: 0 }) }, t('Add an option'))),
+  h('label', {}, t('Description'), h('textarea', { name: 'description' }, p.description)), h('label', {}, t('Images, one link on each line'), images), upload && h('label', {}, t('Upload images'), upload)),
+  box(t('Options'), table(['Option', 'SKU', 'Condition', 'Price', 'Stock', ''], rows), h('p', {}, h('button', { type: 'button', onclick: () => addRow({ name: '', sku: '', stock: 0, price_cents: 0 }) }, t('Add an option')))),
   h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'hide', checked: !!p.hidden }), t('Hide it in the shop')),
   h('div', { class: 'row end' }, h('button', { class: 'primary' }, t('Save')), !fresh && h('button', { class: 'bad', type: 'button', onclick: run(async () => { if (confirm(t('Delete this product?'))) { await api('DELETE', '/admin/products/' + p.id); location.hash = '#/admin/products'; } }) }, t('Delete'))));
   return () => show(fresh ? t('New product') : p.name, tabs('products'), form);
@@ -78,7 +78,7 @@ async function product(id) {
 async function categories() {
   const all = await api('GET', '/categories'), names = Object.fromEntries(all.map(c => [c.id, c.name]));
   const done = () => { forgetCategories(); go(); };
-  const form = h('form', { onsubmit: run(async () => { await api('POST', '/admin/categories', { name: form.elements.name.value, parent_id: form.elements.parent.value }); done(); }) },
+  const form = h('form', { class: 'panel in', onsubmit: run(async () => { await api('POST', '/admin/categories', { name: form.elements.name.value, parent_id: form.elements.parent.value }); done(); }) },
     h('div', { class: 'pair' }, h('label', {}, t('Name'), h('input', { name: 'name', required: true, maxlength: 200 })), h('label', {}, t('Inside'), h('select', { name: 'parent' }, h('option', { value: '' }, '–'), all.map(c => h('option', { value: c.id }, c.name))))), h('button', { class: 'primary' }, t('Add a category')));
   return () => show(t('Categories'), tabs('categories'), form, table(['Name', 'Inside', 'Products', ''], h('tbody', {}, all.map(c => h('tr', {}, h('td', {}, c.name), h('td', {}, names[c.parent_id] || ''), h('td', { class: 'num' }, c.products),
     h('td', { class: 'num' }, h('button', { class: 'bad', type: 'button', onclick: run(async () => { if (confirm(t('Delete this category? Its products stay.'))) { await api('DELETE', '/admin/categories/' + c.id); done(); } }) }, t('Delete'))))))));
