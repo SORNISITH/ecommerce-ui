@@ -1,7 +1,7 @@
 import { set, t, h, money, date, say, api, run, show, box, picture, more, state, details, go, forgetCategories, mayManage } from './page.js';
 
 let pages = [];
-const tabs = now => h('nav', { class: 'tabs' }, [['', 'Orders'], ['sales', 'Sales'], ['products', 'Products'], ['categories', 'Categories'], ['coupons', 'Coupons']].filter(([path]) => pages.includes(path || 'orders')).map(([path, name]) => h('a', { href: '#/admin/' + path, 'aria-current': path === now ? 'page' : null }, t(name))));
+const tabs = now => h('nav', { class: 'tabs' }, [['', 'Orders'], ['sales', 'Sales'], ['products', 'Products'], ['categories', 'Categories'], ['coupons', 'Coupons']].filter(([path]) => pages.includes(path || 'orders')).map(([path, name]) => h('a', { href: '#/admin/' + path, 'aria-current': path === now ? 'page' : null }, t(name))), pages.filter(page => page.url).map(page => h('a', { href: page.url }, t(page.name))));
 const whole = set.currency === 'KHR', shown = cents => whole ? cents : (cents / 100).toFixed(2), cents = text => Math.round(Number(text) * (whole ? 1 : 100));
 const table = (head, body) => h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, head.map(name => h('th', { class: ['Total', 'Price', 'Stock', 'Products'].includes(name) && !head.includes('SKU') ? 'num' : null }, name && t(name))))), body));
 
@@ -21,22 +21,29 @@ async function order(id) {
   const waits = o.payment === 'online' && !o.paid_at;
   const form = h('form', { onsubmit: run(async e => {
     const status = e.submitter.value;
-    if (status === 'paid') await api('POST', `/admin/orders/${o.id}/paid`, { ref: form.elements.note.value });
+    if (status === 'refund') await api('POST', `/admin/orders/${o.id}/refund`, { ref: form.elements.note.value });
+    else if (status === 'paid') await api('POST', `/admin/orders/${o.id}/paid`, { ref: form.elements.note.value });
     else await api('POST', `/admin/orders/${o.id}/status`, { status, note: form.elements.note.value, courier: form.elements.courier.value, tracking: form.elements.tracking.value, restock: status === 'returned' && !!form.elements.restock?.checked });
     say(t('Saved')); go();
-  }) }, box(t('Next step'), h('div', { class: 'pair' }, h('label', {}, t('Courier'), h('input', { name: 'courier', value: o.courier })), h('label', {}, t('Tracking number'), h('input', { name: 'tracking', value: o.tracking }))), h('label', {}, t('Note'), h('input', { name: 'note' })), next.includes('returned') && h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'restock' }), t('Returned: put the items back in stock')),
-  h('div', { class: 'row' }, next.map(s => h('button', { value: s, class: s === 'cancelled' ? 'bad' : 'primary', disabled: waits && s !== 'cancelled' }, t(s))), !o.paid_at && h('button', { value: 'paid' }, t('Mark as paid')))));
-  return () => show(t('Order') + ' ' + o.id.slice(0, 8).toUpperCase(), tabs(''), details(o, form));
+  }) }, box(t('Next step'), h('div', { class: 'pair' }, h('label', {}, t('Courier'), h('input', { name: 'courier', value: o.courier, list: 'couriers' }), h('datalist', { id: 'couriers' }, (set.couriers || []).map(c => h('option', { value: c.name })))), h('label', {}, t('Tracking number'), h('input', { name: 'tracking', value: o.tracking }))), h('label', {}, t('Note'), h('input', { name: 'note' })), next.includes('returned') && h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'restock' }), t('Returned: put the items back in stock')),
+  h('div', { class: 'row' }, next.map(s => h('button', { value: s, class: s === 'cancelled' ? 'bad' : 'primary', disabled: waits && s !== 'cancelled' }, t(s))), !o.paid_at && h('button', { value: 'paid' }, t('Mark as paid')), o.paid_at && !o.refunded_at && ['cancelled', 'returned'].includes(o.status) && h('button', { value: 'refund' }, t('I gave the money back')))));
+  return () => show(t('Order') + ' ' + o.id.slice(0, 8).toUpperCase(), tabs(''), !o.paid_at && o.pay_ref === 'claimed' && h('p', { class: 'panel in' }, t('The buyer says it is paid. Look in your bank app, then press "Mark as paid".')), details(o, form));
 }
 async function products() {
   const body = h('tbody');
   const pages = more(cursor => api('GET', '/admin/products?cursor=' + cursor), body, p => h('tr', {}, h('td', {}, picture(p.images[0], p.name, 200)), h('td', {}, h('a', { href: '#/admin/p/' + p.id }, p.name), p.hidden && h('div', { class: 'muted' }, t('hidden'))), h('td', { class: 'num' + (p.stock < 1 ? ' bad' : '') }, p.stock), h('td', { class: 'num price' }, money(p.price_cents))));
   await pages.add();
-  return () => show(t('Products'), tabs('products'), h('a', { class: 'btn primary', href: '#/admin/p/new' }, t('New product')), table(['', 'Name', 'Stock', 'Price'], body), pages.button);
+  return () => show(t('Products'), tabs('products'), h('a', { class: 'btn primary', href: '#/admin/p/new' }, t('New product')), set.excel && h('details', { class: 'panel' }, h('summary', { class: 'in' }, t('Change many products with Excel')), h('div', { class: 'in' }, h('p', {}, h('a', { class: 'btn', href: set.excel }, t('Download my products'))), h('p', { class: 'muted' }, t('Change the file and send it back. A row with a known SKU changes that product, a new SKU makes a new one. Write how many came in under "add stock". Nothing is deleted.')),
+    h('label', {}, t('Send the file (.xlsx or .csv)'), h('input', { type: 'file', accept: '.xlsx,.csv,.tsv', onchange: run(async e => {
+      const body = new FormData(); body.append('file', e.target.files[0]); e.target.value = '';
+      const answer = await fetch(set.excel, { method: 'POST', body, headers: { Accept: 'application/json' } }), out = await answer.json().catch(() => ({}));
+      if (!answer.ok) throw new Error(out.error || t('Something went wrong, try again'));
+      await go(); say(t('{n} products saved', { n: out.saved }) + (out.problems?.length ? '. ' + out.problems.slice(0, 5).join('. ') : ''), out.problems?.length > 0);
+    }) })))), table(['', 'Name', 'Stock', 'Price'], body), pages.button);
 }
 async function product(id) {
   const fresh = id === 'new';
-  const [p, categories] = await Promise.all([fresh ? { name: '', brand: '', description: '', images: [], data: {}, category_id: '', variants: [{ name: '', sku: '', stock: 0, price_cents: 0 }] } : api('GET', '/admin/products/' + encodeURIComponent(id)), api('GET', '/categories')]);
+  const [p, categories] = await Promise.all([fresh ? { name: '', brand: '', description: '', images: [], data: {}, category_id: '', variants: [{ name: '', sku: '', stock: 0, price_cents: 0, was_cents: 0 }] } : api('GET', '/admin/products/' + encodeURIComponent(id)), api('GET', '/categories')]);
   const input = (name, value, more = {}) => h('input', { 'data-name': name, value: String(value), ...more });
   const rows = h('tbody');
   const addRow = v => {
@@ -46,7 +53,7 @@ async function product(id) {
     }) }, '±')) : input('stock', v.stock, { type: 'number', min: 0, required: true, 'aria-label': t('Stock') });
     const row = h('tr', { 'data-id': v.id || '' }, h('td', {}, input('name', v.name, { 'aria-label': t('Option'), placeholder: t('Red, L') })), h('td', {}, input('sku', v.sku, { 'aria-label': 'SKU' })),
       h('td', {}, h('select', { 'data-name': 'condition', 'aria-label': t('Condition') }, (set.conditions || ['new']).map(c => h('option', { value: c, selected: c === v.condition }, t(c))))),
-      h('td', {}, input('price', shown(v.price_cents), { type: 'number', min: 0, step: whole ? 1 : 0.01, required: true, 'aria-label': t('Price') })), h('td', {}, stock),
+      h('td', {}, input('price', shown(v.price_cents), { type: 'number', min: 0, step: whole ? 1 : 0.01, required: true, 'aria-label': t('Price') })), h('td', {}, input('was', v.was_cents ? shown(v.was_cents) : '', { type: 'number', min: 0, step: whole ? 1 : 0.01, 'aria-label': t('Old price') })), h('td', {}, stock),
       h('td', {}, h('button', { type: 'button', 'aria-label': t('Remove'), onclick: () => { if (rows.children.length > 1) row.remove(); } }, '✕')));
     row.hiddenVariant = v.hidden;
     rows.append(row);
@@ -65,13 +72,13 @@ async function product(id) {
   const form = h('form', { onsubmit: run(async () => {
     const f = form.elements, get = (row, name) => row.querySelector(`[data-name=${name}]`)?.value ?? '';
     const saved = await api(fresh ? 'POST' : 'PUT', '/admin/products' + (fresh ? '' : '/' + p.id), { ...p, name: f.name.value, brand: f.brand.value, description: f.description.value, category_id: f.category.value, hidden: f.hide.checked, images: images.value.split('\n').map(s => s.trim()).filter(Boolean),
-      variants: [...rows.children].map(row => ({ id: row.dataset.id, hidden: row.hiddenVariant, name: get(row, 'name'), sku: get(row, 'sku'), condition: get(row, 'condition'), price_cents: cents(get(row, 'price')), stock: Number(get(row, 'stock')) })) });
+      variants: [...rows.children].map(row => ({ id: row.dataset.id, hidden: row.hiddenVariant, name: get(row, 'name'), sku: get(row, 'sku'), condition: get(row, 'condition'), price_cents: cents(get(row, 'price')), was_cents: cents(get(row, 'was')), stock: Number(get(row, 'stock')) })) });
     say(t('Saved'));
     if (fresh) location.hash = '#/admin/p/' + saved.id; else go();
   }) }, box(t('Product'), h('label', {}, t('Name'), h('input', { name: 'name', value: p.name, required: true, maxlength: 200 })),
   h('div', { class: 'pair' }, h('label', {}, t('Brand'), h('input', { name: 'brand', value: p.brand, maxlength: 200 })), h('label', {}, t('Category'), h('select', { name: 'category' }, h('option', { value: '' }, '–'), categories.map(c => h('option', { value: c.id, selected: c.id === p.category_id }, c.name))))),
   h('label', {}, t('Description'), h('textarea', { name: 'description' }, p.description)), h('label', {}, t('Images, one link on each line'), images), upload && h('label', {}, t('Upload images'), upload)),
-  box(t('Options'), table(['Option', 'SKU', 'Condition', 'Price', 'Stock', ''], rows), h('p', {}, h('button', { type: 'button', onclick: () => addRow({ name: '', sku: '', stock: 0, price_cents: 0 }) }, t('Add an option')))),
+  box(t('Options'), table(['Option', 'SKU', 'Condition', 'Price', 'Old price', 'Stock', ''], rows), h('p', {}, h('button', { type: 'button', onclick: () => addRow({ name: '', sku: '', stock: 0, price_cents: 0, was_cents: 0 }) }, t('Add an option')))),
   h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'hide', checked: !!p.hidden }), t('Hide it in the shop')),
   h('div', { class: 'row end' }, h('button', { class: 'primary' }, t('Save')), !fresh && h('button', { class: 'bad', type: 'button', onclick: run(async () => { if (confirm(t('Delete this product?'))) { await api('DELETE', '/admin/products/' + p.id); location.hash = '#/admin/products'; } }) }, t('Delete'))));
   return () => show(fresh ? t('New product') : p.name, tabs('products'), form);
@@ -85,7 +92,7 @@ async function categories() {
     h('td', { class: 'num' }, h('button', { class: 'bad', type: 'button', onclick: run(async () => { if (confirm(t('Delete this category? Its products stay.'))) { await api('DELETE', '/admin/categories/' + c.id); done(); } }) }, t('Delete'))))))));
 }
 async function sales(days = '30') {
-  const [all, low] = await Promise.all([api('GET', '/admin/sales?days=' + encodeURIComponent(days)), api('GET', '/admin/stock?most=5')]);
+  const [all, low] = await Promise.all([api('GET', '/admin/sales?days=' + encodeURIComponent(days)), api('GET', '/admin/stock?most=5').catch(() => [])]);
   const top = Math.max(1, ...all.days.map(d => d.cents)), day = d => new Date(d.day + 'T00:00').toLocaleDateString(set.lang, { dateStyle: 'medium' });
   const said = d => `${day(d)}: ${money(d.cents)}, ${d.orders} ${t('Orders').toLowerCase()}`;
   const tip = h('p', { class: 'muted', role: 'status' }, t('Point at a bar to see the day.'));

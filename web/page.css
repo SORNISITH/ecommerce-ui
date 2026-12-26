@@ -56,3 +56,5 @@ header nav{order:4;flex-basis:100%;overflow-x:auto;scrollbar-width:none;gap:1.2r
 /* sales */
 .big{font-size:1.9rem;margin:.2rem 0 0}.bars{display:flex;align-items:flex-end;gap:2px;height:11rem;border-bottom:1px solid var(--line);margin-top:1rem}.bars span{flex:1;min-width:0;height:100%;display:flex;align-items:flex-end;justify-content:center}.bars i{width:100%;max-width:1.5rem;background:var(--primary);border-radius:4px 4px 0 0}.bars span:hover{background:var(--soft)}.ends{display:flex;justify-content:space-between;color:var(--muted);font-size:.8rem;margin-top:.2rem}summary{cursor:pointer;margin:.4rem 0}
 .halves{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));gap:0 var(--gap);align-items:start}
+.price s{color:var(--muted);font-weight:400;font-size:.75em}.part{margin-bottom:1.5rem}.part h2{margin-bottom:.5rem}summary{cursor:pointer;font-weight:600}
+dialog{width:min(26rem,calc(100vw - 2rem));padding:1.2rem;color:var(--ink);background:var(--bg);border:var(--nz-border,1px solid var(--line));border-radius:var(--nz-round,0)}dialog::backdrop{background:#0009}dialog h2{margin:0 0 .6rem}dialog label{margin:.8rem 0}

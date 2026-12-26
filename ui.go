@@ -66,7 +66,21 @@ type Config struct {
 	Invoices string
 	// Store: "/" -> products and categories open on the pages of storefront-ui
 	Store string
-	// Rights: "/api/rights" -> JSON list of the manage pages of this user: ["orders", "products"]
+	// Sellers: "/api/sellers/shops" -> the cart has one part for each shop of seller-api, GET {Sellers}/{seller ID}
+	Sellers string
+	// OwnCash: true -> things without a seller are only paid in cash
+	OwnCash bool
+	// Provinces: []string{"Phnom Penh", "Kandal"} -> a list at the checkout; nil -> a text field
+	Provinces []string
+	// Phone: "/api/shop/phone" -> an order answered with 428 asks for a code: POST {Phone}/start {"phone"} gives {"id", "link"}, POST {Phone} {"id", "code"} gives {"phone"}
+	Phone string
+	// Got: "/api/shop/got" -> asks the buyer of a cancelled order: GET {Got}/{order ID} gives {"ask": true}, POST saves {"got": true}
+	Got string
+	// Couriers: []ecommerceui.Courier{{Name: "DHL", URL: "https://www.dhl.com/en/express/tracking.html?AWB={number}"}}
+	Couriers []Courier
+	// Excel: "/api/shop/admin/excel" -> GET gives the products as a file, POST changes them with a file
+	Excel string
+	// Rights: "/api/rights" -> JSON list of the manage pages of this user: ["orders", "products", {"name": "Visitors", "url": "/admin/visits"}]
 	Rights string
 	// Extra: []string{"gift"} -> more fields at the checkout, sent as data of the order
 	Extra []string
@@ -80,6 +94,12 @@ type Config struct {
 
 // Link [Public]: one link on top of the page.
 type Link struct{ Name, URL string }
+
+// Courier [Public]: a delivery company, {number} in URL is the tracking number; "" -> no link.
+type Courier struct {
+	Name string `json:"name"`
+	URL  string `json:"url"`
+}
 
 // Host [Public]: settings from ecommerce; used for empty Config fields.
 type Host struct {
@@ -161,9 +181,9 @@ func (m *Module) Mount(router gin.IRouter, host Host) error {
 	var page bytes.Buffer
 	if err := pageTemplate.Execute(&page, map[string]any{
 		"Config": c, "CSS": template.CSS(sheet + c.CSS), "Base": base,
-		"Search": text("Search"), "Cart": text("Cart"), "Orders": text("Orders"), "Manage": text("Manage"), "Skip": text("Go to the content"), "Home": text("Home"), "Account": text("Account"), "SignIn": text("Sign in"), "SignOut": text("Sign out"),
+		"Search": text("Search"), "Cart": text("Cart"), "Orders": text("Orders"), "Saved": text("Saved"), "Manage": text("Manage"), "Skip": text("Go to the content"), "Home": text("Home"), "Account": text("Account"), "SignIn": text("Sign in"), "SignOut": text("Sign out"),
 		"Settings": map[string]any{
-			"api": c.API, "login": c.LoginURL, "lang": c.Lang, "files": c.Files, "addresses": c.Addresses, "coupons": c.Coupons, "invoices": c.Invoices, "store": c.Store, "rights": c.Rights, "extra": c.Extra, "texts": texts,
+			"api": c.API, "login": c.LoginURL, "lang": c.Lang, "files": c.Files, "addresses": c.Addresses, "coupons": c.Coupons, "invoices": c.Invoices, "store": c.Store, "rights": c.Rights, "sellers": c.Sellers, "own_cash": c.OwnCash, "provinces": c.Provinces, "couriers": c.Couriers, "phone": c.Phone, "got": c.Got, "excel": c.Excel, "extra": c.Extra, "texts": texts,
 			"currency": host.Currency, "online": host.Online, "admin": host.Admin, "flow": host.Flow, "conditions": host.Conditions,
 		},
 	}); err != nil {

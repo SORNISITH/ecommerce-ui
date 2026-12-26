@@ -37,7 +37,14 @@ err := ecommerceui.New(ecommerceui.Config{Router: r, API: "/api/shop", LoginURL:
 | `Invoices` | `string` | none; `"/api/shop/invoices"`: link to the PDF of an order |
 | `Links` | `[]Link{Name, URL}` | none; more links on top |
 | `Store` | `string` | none; `"/"`: products and categories open on the pages of `storefront-ui` |
-| `Rights` | `string` | none; `"/api/rights"`: JSON list of the manage pages of this user: `["orders", "sales", "products", "categories", "coupons"]` |
+| `Rights` | `string` | none; `"/api/rights"`: JSON list of the manage pages of this user: `["orders", "sales", "products", "categories", "coupons", {"name": "Visitors", "url": "/admin/visits"}]` |
+| `Sellers` | `string` | none; `"/api/sellers/shops"` of `seller-api`: one part of the cart and one order for each shop |
+| `OwnCash` | `bool` | `false`; `true` = things without a seller are only paid in cash |
+| `Provinces` | `[]string` | none = a text field at the checkout |
+| `Couriers` | `[]Courier{Name, URL}` | none; `{number}` in `URL` is the tracking number |
+| `Phone` | `string` | none; `"/api/shop/phone"`: your routes; an order answered with `428` asks for a code: `POST {Phone}/start` `{"phone"}` gives `{"id", "link"}`, `POST {Phone}` `{"id", "code"}` gives `{"phone"}` |
+| `Got` | `string` | none; `"/api/shop/got"`: asks the buyer of a cancelled order "Did you still get it?": `GET {Got}/{id}` gives `{"ask": true}`, `POST` saves `{"got": true}` |
+| `Excel` | `string` | none; `"/api/shop/admin/excel"`: your route, `GET` gives a file with all products, `POST` changes them |
 | `Extra` | `[]string` | none; more fields at the checkout |
 | `Theme` | `string` | `"auto"`, `"light"`, `"dark"` |
 | `Scale` | `float64` | `1.5`; `0.5` to `3`; small screens keep `1` |
