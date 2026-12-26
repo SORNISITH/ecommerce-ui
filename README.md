@@ -35,6 +35,9 @@ err := ecommerceui.New(ecommerceui.Config{Router: r, API: "/api/shop", LoginURL:
 | `Addresses` | `string` | none; `"/api/addresses"`: saved addresses of `address-api` |
 | `Coupons` | `string` | none; `"/api/coupons"`: coupon page and field at the checkout, `order.Data["coupon"]`, with `coupon-api` |
 | `Invoices` | `string` | none; `"/api/shop/invoices"`: link to the PDF of an order |
+| `Links` | `[]Link{Name, URL}` | none; more links on top |
+| `Store` | `string` | none; `"/"`: products and categories open on the pages of `storefront-ui` |
+| `Rights` | `string` | none; `"/api/rights"`: JSON list of the manage pages of this user: `["orders", "sales", "products", "categories", "coupons"]` |
 | `Extra` | `[]string` | none; more fields at the checkout |
 | `Theme` | `string` | `"auto"`, `"light"`, `"dark"` |
 | `Scale` | `float64` | `1.5`; `0.5` to `3`; small screens keep `1` |
@@ -74,4 +77,6 @@ ecommerceui.Config{CSS: themeui.Dracula.CSS()}   // only this one
 | `GET` | `/shop` | page |
 | `GET` | `/shop/page.js` `/shop/admin.js` `/shop/page.css` | files of the page |
 
-Links inside: `#/` `#/popular` `#/c/:category` `#/s/:search` `#/p/:product` `#/cart` `#/checkout` `#/orders` `#/o/:order` `#/admin` `#/admin/sales` `#/admin/coupons`.
+Links inside: `#/` `#/popular` `#/c/:category` `#/s/:search` `#/p/:product` `#/cart` `#/checkout` `#/checkout/:won` `#/orders` `#/o/:order` `#/admin` `#/admin/sales` `#/admin/coupons`.
+
+`#/checkout/ID` buys one item at its own price, for example a won auction: your app answers `POST {API}/won/ID/orders` like `POST {API}/orders`.

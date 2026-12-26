@@ -10,9 +10,9 @@
 <body>
 <a class="skip" href="#main">{{.Skip}}</a>
 <header>
-  <a class="name" href="#/">{{.Config.Title}}</a>
+  <a class="name" href="{{if .Config.Store}}{{.Config.Store}}{{else}}#/{{end}}">{{.Config.Title}}</a>
   <form id="search" role="search"><input type="search" name="q" placeholder="{{.Search}}" aria-label="{{.Search}}" autocomplete="off"><button aria-label="{{.Search}}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.500 15.500L21 21"/></svg></button></form>
-  <nav>{{if .Config.HomeURL}}<a href="{{.Config.HomeURL}}">{{.Home}}</a>{{end}}<a href="#/orders">{{.Orders}}</a>{{if .Config.AccountURL}}<a href="{{.Config.AccountURL}}" data-user hidden>{{.Account}}</a>{{end}}<a href="#/admin" id="manage" hidden>{{.Manage}}</a>{{if .Config.LoginURL}}<a href="{{.Config.LoginURL}}" id="enter" hidden>{{.SignIn}}</a>{{end}}{{if .Config.LogoutURL}}<form method="post" action="{{.Config.LogoutURL}}" data-user hidden><button>{{.SignOut}}</button></form>{{end}}</nav>
+  <nav>{{if .Config.HomeURL}}<a href="{{.Config.HomeURL}}">{{.Home}}</a>{{end}}{{range .Config.Links}}<a href="{{.URL}}">{{.Name}}</a>{{end}}<a href="#/orders">{{.Orders}}</a>{{if .Config.AccountURL}}<a href="{{.Config.AccountURL}}" data-user hidden>{{.Account}}</a>{{end}}<a href="#/admin" id="manage" hidden>{{.Manage}}</a>{{if .Config.LoginURL}}<a href="{{.Config.LoginURL}}" id="enter" hidden>{{.SignIn}}</a>{{end}}{{if .Config.LogoutURL}}<form method="post" action="{{.Config.LogoutURL}}" data-user hidden><button>{{.SignOut}}</button></form>{{end}}</nav>
   <a class="cart" href="#/cart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h3l2.500 11h11L21 7H6"/><circle cx="9" cy="19.500" r="1.500"/><circle cx="17" cy="19.500" r="1.500"/></svg><span>{{.Cart}}</span> <b id="count" hidden></b></a>
 </header>
 <main id="main" tabindex="-1"></main>

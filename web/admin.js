@@ -1,6 +1,7 @@
-import { set, t, h, money, date, say, api, run, show, box, picture, more, state, details, go, forgetCategories } from './page.js';
+import { set, t, h, money, date, say, api, run, show, box, picture, more, state, details, go, forgetCategories, mayManage } from './page.js';
 
-const tabs = now => h('nav', { class: 'tabs' }, [['', 'Orders'], ['sales', 'Sales'], ['products', 'Products'], ['categories', 'Categories'], ...(set.coupons ? [['coupons', 'Coupons']] : [])].map(([path, name]) => h('a', { href: '#/admin/' + path, 'aria-current': path === now ? 'page' : null }, t(name))));
+let pages = [];
+const tabs = now => h('nav', { class: 'tabs' }, [['', 'Orders'], ['sales', 'Sales'], ['products', 'Products'], ['categories', 'Categories'], ['coupons', 'Coupons']].filter(([path]) => pages.includes(path || 'orders')).map(([path, name]) => h('a', { href: '#/admin/' + path, 'aria-current': path === now ? 'page' : null }, t(name))));
 const whole = set.currency === 'KHR', shown = cents => whole ? cents : (cents / 100).toFixed(2), cents = text => Math.round(Number(text) * (whole ? 1 : 100));
 const table = (head, body) => h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, head.map(name => h('th', { class: ['Total', 'Price', 'Stock', 'Products'].includes(name) && !head.includes('SKU') ? 'num' : null }, name && t(name))))), body));
 
@@ -111,4 +112,8 @@ async function coupons() {
   return () => show(t('Coupons'), tabs('coupons'), form, table(['Code', 'Discount', 'Cart from', 'Used', 'Last day', ''], h('tbody', {}, all.map(c => h('tr', {}, h('td', {}, h('b', {}, c.code)), h('td', {}, c.percent ? c.percent + ' %' : money(c.cents)), h('td', {}, c.min_cents ? money(c.min_cents) : ''), h('td', {}, c.used + (c.most ? ' / ' + c.most : '')), h('td', { class: c.ends_at && c.ends_at < Date.now() ? 'bad' : '' }, until(c)),
     h('td', { class: 'num' }, h('button', { class: 'bad', type: 'button', onclick: run(async () => { if (confirm(t('Delete this coupon?'))) { await api('DELETE', at + '/' + encodeURIComponent(c.code)); go(); } }) }, t('Delete'))))))));
 }
-export const admin = ([page = '', id]) => ({ '': orders, o: () => order(id), products, p: () => product(id), categories, sales: () => sales(id), coupons }[page] || orders)();
+export const admin = async ([page = '', id]) => {
+  pages = await mayManage();
+  if (!page && !pages.includes('orders')) page = pages[0] || '';
+  return ({ '': orders, o: () => order(id), products, p: () => product(id), categories, sales: () => sales(id), coupons }[page] || orders)();
+};

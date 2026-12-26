@@ -39,6 +39,8 @@ type Config struct {
 	LoginURL string
 	// HomeURL: "/" -> link to the rest of the app
 	HomeURL string
+	// Links: []ecommerceui.Link{{Name: "Auctions", URL: "/auctions"}} -> more links on top
+	Links []Link
 	// AccountURL: "/account" -> link to the account page
 	AccountURL string
 	// LogoutURL: "/api/logout" -> sign-out button
@@ -57,6 +59,10 @@ type Config struct {
 	Coupons string
 	// Invoices: "/api/shop/invoices" -> link to the PDF of an order, {Invoices}/{order ID}
 	Invoices string
+	// Store: "/" -> products and categories open on the pages of storefront-ui
+	Store string
+	// Rights: "/api/rights" -> JSON list of the manage pages of this user: ["orders", "products"]
+	Rights string
 	// Extra: []string{"gift"} -> more fields at the checkout, sent as data of the order
 	Extra []string
 	// Theme: "auto" (default) | "light" | "dark"
@@ -66,6 +72,9 @@ type Config struct {
 	// CSS: ":root{--primary:#a30}" -> added to the page
 	CSS string
 }
+
+// Link [Public]: one link on top of the page.
+type Link struct{ Name, URL string }
 
 // Host [Public]: settings from ecommerce; used for empty Config fields.
 type Host struct {
@@ -149,7 +158,7 @@ func (m *Module) Mount(router gin.IRouter, host Host) error {
 		"Config": c, "CSS": template.CSS(c.CSS), "Base": base,
 		"Search": text("Search"), "Cart": text("Cart"), "Orders": text("Orders"), "Manage": text("Manage"), "Skip": text("Go to the content"), "Home": text("Home"), "Account": text("Account"), "SignIn": text("Sign in"), "SignOut": text("Sign out"),
 		"Settings": map[string]any{
-			"api": c.API, "login": c.LoginURL, "lang": c.Lang, "files": c.Files, "addresses": c.Addresses, "coupons": c.Coupons, "invoices": c.Invoices, "extra": c.Extra, "texts": texts,
+			"api": c.API, "login": c.LoginURL, "lang": c.Lang, "files": c.Files, "addresses": c.Addresses, "coupons": c.Coupons, "invoices": c.Invoices, "store": c.Store, "rights": c.Rights, "extra": c.Extra, "texts": texts,
 			"currency": host.Currency, "online": host.Online, "admin": host.Admin, "flow": host.Flow, "conditions": host.Conditions,
 		},
 	}); err != nil {

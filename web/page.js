@@ -66,14 +66,19 @@ export const more = (load, box, row) => {
   return { button, add };
 };
 
+// The pages for products: here, or in storefront-ui.
+const home = set.store || '#/', link = (kind, slug) => (set.store || '#/') + kind + '/' + encodeURIComponent(slug);
+const leave = url => { location.replace(url); return () => {}; };
+let rights;
+export const mayManage = () => rights ??= set.rights ? api('GET', '/' + set.rights) : api('GET', '/admin/orders?limit=1').then(() => ['orders', 'sales', 'products', 'categories', ...(set.coupons ? ['coupons'] : [])]);
 let categories;
 const loadCategories = async () => categories ??= await api('GET', '/categories');
 export const forgetCategories = () => { categories = undefined; };
 
-const tile = p => h('li', {}, h('a', { href: '#/p/' + encodeURIComponent(p.slug) },
+const tile = p => h('li', {}, h('a', { href: link('p', p.slug) },
   picture(p.images[0], p.name), h('span', { class: 'price' }, money(p.price_cents)), h('span', { class: 'title' }, p.name),
   p.stock < 1 ? h('span', { class: 'bad' }, t('Sold out')) : p.brand && h('span', { class: 'muted' }, p.brand)));
-const to = c => '#/c/' + encodeURIComponent(c.slug);
+const to = c => link('c', c.slug);
 async function shelf({ category = '', q = '', popular = false }) {
   const all = await loadCategories(), now = all.find(c => c.slug === category);
   const inside = all.filter(c => c.parent_id === (now?.id || ''));
@@ -126,11 +131,11 @@ async function cart() {
   const now = await api('GET', '/cart');
   const paint = c => {
     showCount(c.quantity);
-    if (!c.items.length) return show(t('Cart'), h('p', { class: 'empty' }, t('The cart is empty.')), h('p', { class: 'empty' }, h('a', { class: 'btn', href: '#/' }, t('Look at the products'))));
+    if (!c.items.length) return show(t('Cart'), h('p', { class: 'empty' }, t('The cart is empty.')), h('p', { class: 'empty' }, h('a', { class: 'btn', href: home }, t('Look at the products'))));
     const change = (item, quantity) => run(async () => { try { paint(await api('PUT', '/cart/' + item.variant_id, { quantity: quantity() })); } catch (e) { paint(c); throw e; } });
     show(t('Cart'), h('div', { class: 'two' }, h('div', {}, h('table', { class: 'lines' }, h('tbody', {}, c.items.map(i => h('tr', {},
       h('td', {}, picture(i.image, i.product_name, 200)),
-      h('td', {}, h('a', { href: '#/p/' + encodeURIComponent(i.product_slug) }, i.product_name), h('div', { class: 'muted' }, [i.variant_name, money(i.price_cents)].filter(Boolean).join(', ')), i.stock < i.quantity && h('div', { class: 'bad' }, t('Only {n} left', { n: i.stock }))),
+      h('td', {}, h('a', { href: link('p', i.product_slug) }, i.product_name), h('div', { class: 'muted' }, [i.variant_name, money(i.price_cents)].filter(Boolean).join(', ')), i.stock < i.quantity && h('div', { class: 'bad' }, t('Only {n} left', { n: i.stock }))),
       h('td', {}, h('input', { class: 'qty', type: 'number', min: 1, max: 999, value: i.quantity, 'aria-label': t('Quantity') + ' ' + i.product_name, onchange: e => { const n = e.target.valueAsNumber; change(i, () => n)(e); } })),
       h('td', { class: 'num price' }, money(i.price_cents * i.quantity)),
       h('td', {}, h('button', { type: 'button', 'aria-label': t('Remove') + ' ' + i.product_name, onclick: change(i, () => 0) }, '✕'))))))),
@@ -140,7 +145,8 @@ async function cart() {
 }
 
 const parts = [['name', 'Name'], ['phone', 'Phone'], ['line', 'House and street'], ['village', 'Village'], ['commune', 'Commune'], ['district', 'District'], ['province', 'Province'], ['country', 'Country']];
-async function checkout() {
+async function checkout(won) {
+  const at = won ? '/won/' + encodeURIComponent(won) : ''; // one item at its own price, a route of your app
   const saved = set.addresses ? await api('GET', '/' + set.addresses).catch(e => { if (e instanceof SignIn) throw e; return []; }) : [];
   const sum = h('dl'), send = h('button', { class: 'primary' }, t('Place the order'));
   const fields = parts.map(([name, label], i) => h('label', {}, t(label), h('input', { name, required: i < 3, maxlength: 200, value: saved[0]?.[name] ?? (name === 'country' ? 'Cambodia' : '') })));
@@ -157,7 +163,7 @@ async function checkout() {
     const mine = ++turn; send.disabled = true; total = undefined;
     if (!page.checkValidity()) { send.disabled = false; return; } // the browser shows what is missing
     try {
-      const o = await api('POST', '/orders?preview=1', read());
+      const o = await api('POST', at + '/orders?preview=1', read());
       if (mine !== turn) return;
       total = o.total_cents;
       sum.replaceChildren(...[...o.items.map(i => [`${i.quantity} × ${i.product_name} ${i.variant_name}`, i.price_cents * i.quantity]), ...o.fees.map(f => [t(f.name), f.cents])].flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, money(b))]), h('dt', { class: 'total' }, t('Total')), h('dd', { class: 'total' }, money(total)));
@@ -167,8 +173,8 @@ async function checkout() {
   const page = h('form', { class: 'two', onchange: quote, onsubmit: run(async () => {
     if (total === undefined) return quote();
     let order;
-    try { order = await api('POST', '/orders', { ...read(), total_cents: total }); } catch (e) { if (e.status === 409) setTimeout(quote); throw e; }
-    showCount(0);
+    try { order = await api('POST', at + '/orders', { ...read(), total_cents: total }); } catch (e) { if (e.status === 409) setTimeout(quote); throw e; }
+    if (!won) showCount(0);
     if (order.payment === 'online') await pay(order); else location.hash = '#/o/' + order.id;
   }) }, h('div', {}, box(t('Address'),
     saved.length > 1 && h('label', {}, t('Saved addresses'), h('select', { onchange: e => { for (const [name] of parts) page.elements[name].value = saved[e.target.value][name]; } }, saved.map((a, i) => h('option', { value: String(i) }, [a.label, a.line].filter(Boolean).join(', '))))),
@@ -176,7 +182,7 @@ async function checkout() {
     box(t('Payment'), h('label', { class: 'check' }, h('input', { type: 'radio', name: 'payment', value: 'cash', checked: true }), t('Pay when it arrives')),
     set.online && h('label', { class: 'check' }, h('input', { type: 'radio', name: 'payment', value: 'online' }), t('Pay online now')))),
   h('div', { class: 'sum' }, sum, send));
-  if (!(await api('GET', '/cart')).items.length) return cart();
+  if (!won && !(await api('GET', '/cart')).items.length) return cart();
   return () => { show(t('Checkout'), page); quote(); };
 }
 const pay = async order => {
@@ -208,19 +214,19 @@ export async function go() {
   const mine = ++visit, [page, ...rest] = location.hash.replace(/^#\/?/, '').split('/').map(part => { try { return decodeURIComponent(part); } catch { return part; } });
   document.querySelector('#search input').value = page === 's' ? rest[0] : '';
   try {
-    const paint = await ({ '': () => shelf({}), popular: () => shelf({ popular: true }), c: () => shelf({ category: rest[0] }), s: () => shelf({ q: rest[0] }), p: () => product(rest[0]), cart, checkout, orders, o: () => order(rest[0]),
+    const paint = await ({ '': () => shelf({}), popular: () => shelf({ popular: true }), c: () => shelf({ category: rest[0] }), s: () => shelf({ q: rest[0] }), p: () => product(rest[0]), ...(set.store && { '': () => leave(home), popular: () => leave(home + 'popular'), c: () => leave(link('c', rest[0])), s: () => leave(home + 'search?q=' + encodeURIComponent(rest[0])), p: () => leave(link('p', rest[0])) }), cart, checkout: () => checkout(rest[0]), orders, o: () => order(rest[0]),
       admin: async () => (await import('./admin.js')).admin(rest) }[page] || (() => { throw new Error(t('Page not found')); }))();
     if (mine !== visit) return;
     document.body.className = page === 'admin' ? 'desk' : '';
     paint();
   } catch (error) {
     if (mine !== visit) return;
-    if (error instanceof SignIn) signIn(); else show(error.message, h('a', { class: 'btn', href: '#/' }, t('Look at the products')));
+    if (error instanceof SignIn) signIn(); else show(error.message, h('a', { class: 'btn', href: home }, t('Look at the products')));
   }
 }
-document.getElementById('search').addEventListener('submit', e => { e.preventDefault(); const q = new FormData(e.target).get('q').trim(); location.hash = q ? '#/s/' + encodeURIComponent(q) : '#/'; });
+document.getElementById('search').addEventListener('submit', e => { e.preventDefault(); const q = new FormData(e.target).get('q').trim(); if (set.store) location.href = home + 'search?q=' + encodeURIComponent(q); else location.hash = q ? '#/s/' + encodeURIComponent(q) : '#/'; });
 document.querySelector('.skip').addEventListener('click', e => { e.preventDefault(); main.focus(); });
 addEventListener('hashchange', () => { go(); scrollTo(0, 0); });
 go();
 api('GET', '/cart').then(c => { showCount(c.quantity); for (const el of document.querySelectorAll('[data-user]')) el.hidden = false; }, e => { const enter = document.getElementById('enter'); if (e instanceof SignIn && enter) enter.hidden = false; });
-if (set.admin) api('GET', '/admin/orders?limit=1').then(() => { document.getElementById('manage').hidden = false; }, () => {});
+if (set.admin) mayManage().then(pages => { document.getElementById('manage').hidden = !pages.length; }, () => {});
