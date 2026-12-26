@@ -46,6 +46,8 @@ type Config struct {
 	HomeURL string
 	// Links: []ecommerceui.Link{{Name: "Auctions", URL: "/auctions"}} -> more links on top
 	Links []Link
+	// Account: []ecommerceui.Link{{Name: "My profile", URL: "/profile"}} -> more links in the account menu
+	Account []Link
 	// AccountURL: "/account" -> link to the account page
 	AccountURL string
 	// LogoutURL: "/api/logout" -> sign-out button
@@ -74,12 +76,16 @@ type Config struct {
 	Provinces []string
 	// Phone: "/api/shop/phone" -> an order answered with 428 asks for a code: POST {Phone}/start {"phone"} gives {"id", "link"}, POST {Phone} {"id", "code"} gives {"phone"}
 	Phone string
+	// People: "/u/" -> a seller sees the public page of a buyer, the user ID is added
+	People string
 	// Got: "/api/shop/got" -> asks the buyer of a cancelled order: GET {Got}/{order ID} gives {"ask": true}, POST saves {"got": true}
 	Got string
 	// Couriers: []ecommerceui.Courier{{Name: "DHL", URL: "https://www.dhl.com/en/express/tracking.html?AWB={number}"}}
 	Couriers []Courier
 	// Excel: "/api/shop/admin/excel" -> GET gives the products as a file, POST changes them with a file
 	Excel string
+	// StaffPath: "/admin/shop" -> a second address with only the manage pages, asks Rights with ?staff=1
+	StaffPath string
 	// Rights: "/api/rights" -> JSON list of the manage pages of this user: ["orders", "products", {"name": "Visitors", "url": "/admin/visits"}]
 	Rights string
 	// Extra: []string{"gift"} -> more fields at the checkout, sent as data of the order
@@ -179,15 +185,36 @@ func (m *Module) Mount(router gin.IRouter, host Host) error {
 	}
 	base := basePath(router) + c.Prefix
 	var page bytes.Buffer
-	if err := pageTemplate.Execute(&page, map[string]any{
+	c.Links, c.Account = slices.Clone(c.Links), slices.Clone(c.Account)
+	for _, links := range [][]Link{c.Links, c.Account} {
+		for i := range links {
+			links[i].Name = text(links[i].Name)
+		}
+	}
+	staffRights := c.Rights
+	if staffRights != "" {
+		staffRights += "?staff=1"
+	}
+	data := map[string]any{
 		"Config": c, "CSS": template.CSS(sheet + c.CSS), "Base": base,
 		"Search": text("Search"), "Cart": text("Cart"), "Orders": text("Orders"), "Saved": text("Saved"), "Manage": text("Manage"), "Skip": text("Go to the content"), "Home": text("Home"), "Account": text("Account"), "SignIn": text("Sign in"), "SignOut": text("Sign out"),
 		"Settings": map[string]any{
-			"api": c.API, "login": c.LoginURL, "lang": c.Lang, "files": c.Files, "addresses": c.Addresses, "coupons": c.Coupons, "invoices": c.Invoices, "store": c.Store, "rights": c.Rights, "sellers": c.Sellers, "own_cash": c.OwnCash, "provinces": c.Provinces, "couriers": c.Couriers, "phone": c.Phone, "got": c.Got, "excel": c.Excel, "extra": c.Extra, "texts": texts,
+			"api": c.API, "login": c.LoginURL, "lang": c.Lang, "files": c.Files, "addresses": c.Addresses, "coupons": c.Coupons, "invoices": c.Invoices, "store": c.Store, "rights": c.Rights, "sellers": c.Sellers, "own_cash": c.OwnCash, "provinces": c.Provinces, "couriers": c.Couriers, "phone": c.Phone, "got": c.Got, "people": c.People, "excel": c.Excel, "extra": c.Extra, "texts": texts,
 			"currency": host.Currency, "online": host.Online, "admin": host.Admin, "flow": host.Flow, "conditions": host.Conditions,
 		},
-	}); err != nil {
+	}
+	if err := pageTemplate.Execute(&page, data); err != nil {
 		return fmt.Errorf("ecommerce-ui: %w", err)
+	}
+	if c.StaffPath != "" && host.Admin {
+		var staff bytes.Buffer
+		settings := maps.Clone(data["Settings"].(map[string]any))
+		settings["staff"], settings["rights"] = true, staffRights
+		data["Settings"], data["Staff"] = settings, true
+		if err := pageTemplate.Execute(&staff, data); err != nil {
+			return fmt.Errorf("ecommerce-ui: %w", err)
+		}
+		router.GET(c.StaffPath, func(g *gin.Context) { g.Data(http.StatusOK, "text/html; charset=utf-8", staff.Bytes()) })
 	}
 	router.GET(c.Prefix, func(g *gin.Context) { g.Data(http.StatusOK, "text/html; charset=utf-8", page.Bytes()) })
 	router.GET(c.Prefix+"/:file", serveFile)

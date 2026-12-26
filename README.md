@@ -27,7 +27,8 @@ err := ecommerceui.New(ecommerceui.Config{Router: r, API: "/api/shop", LoginURL:
 | `Prefix` | `string` | `"/shop"`; in `ecommerce`: `"/api/shop/ui"` |
 | `API` | `string` | `"/api/shop"` |
 | `LoginURL` | `string` | none; in `ecommerce`: the login page of `auth-api` |
-| `LogoutURL` `AccountURL` `HomeURL` | `string` | none; links on top |
+| `LogoutURL` `AccountURL` `HomeURL` | `string` | none; links on top and in the account menu |
+| `Account` | `[]Link` | none; more links in the account menu |
 | `Title` | `string` | `"Shop"` |
 | `Lang` | `string` | `"en"`, `"km"` |
 | `Texts` | `map[string]string` | none; changes a text, the key is the English one |
@@ -37,12 +38,14 @@ err := ecommerceui.New(ecommerceui.Config{Router: r, API: "/api/shop", LoginURL:
 | `Invoices` | `string` | none; `"/api/shop/invoices"`: link to the PDF of an order |
 | `Links` | `[]Link{Name, URL}` | none; more links on top |
 | `Store` | `string` | none; `"/"`: products and categories open on the pages of `storefront-ui` |
-| `Rights` | `string` | none; `"/api/rights"`: JSON list of the manage pages of this user: `["orders", "sales", "products", "categories", "coupons", {"name": "Visitors", "url": "/admin/visits"}]` |
+| `StaffPath` | `string` | none; `"/admin/shop"`: a second address with only the manage pages, without the customer menu; asks `Rights` with `?staff=1` |
+| `Rights` | `string` | none; `"/api/rights"`: JSON list of the manage pages of this user: `["orders", "sales", "products", "checks", "categories", "coupons", {"name": "Visitors", "url": "/admin/visits"}]` |
 | `Sellers` | `string` | none; `"/api/sellers/shops"` of `seller-api`: one part of the cart and one order for each shop |
 | `OwnCash` | `bool` | `false`; `true` = things without a seller are only paid in cash |
 | `Provinces` | `[]string` | none = a text field at the checkout |
 | `Couriers` | `[]Courier{Name, URL}` | none; `{number}` in `URL` is the tracking number |
 | `Phone` | `string` | none; `"/api/shop/phone"`: your routes; an order answered with `428` asks for a code: `POST {Phone}/start` `{"phone"}` gives `{"id", "link"}`, `POST {Phone}` `{"id", "code"}` gives `{"phone"}` |
+| `People` | `string` | none; `"/u/"`: link from an order to the public page of the buyer |
 | `Got` | `string` | none; `"/api/shop/got"`: asks the buyer of a cancelled order "Did you still get it?": `GET {Got}/{id}` gives `{"ask": true}`, `POST` saves `{"got": true}` |
 | `Excel` | `string` | none; `"/api/shop/admin/excel"`: your route, `GET` gives a file with all products, `POST` changes them |
 | `Extra` | `[]string` | none; more fields at the checkout |

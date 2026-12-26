@@ -53,7 +53,14 @@ export const picture = (url, name, width = 400) => {
 };
 // box: a panel with a grey head.
 export const box = (title, ...children) => h('section', { class: 'panel' }, h('h2', {}, title), h('div', { class: 'in' }, children));
-const showCount = n => { count.textContent = n; count.hidden = !n; };
+let guest = false;
+const showCount = n => { count.textContent = n; count.hidden = !n; try { localStorage.nzCart = guest ? 'g' + n : n; } catch { /* no storage */ } };
+// showOrders: how many orders are on the way; kept for the pages of storefront-ui.
+const showOrders = () => api('GET', '/orders?limit=50').then(({ items }) => {
+  const n = items.filter(o => !['delivered', 'returned', 'cancelled'].includes(o.status)).length;
+  document.getElementById('open').textContent = n; document.getElementById('orders').hidden = !n;
+  try { localStorage.nzOrders = n + ' ' + Date.now(); } catch { /* no storage */ }
+}, () => {});
 export const more = (load, box, row) => {
   const button = h('button', { class: 'more', type: 'button', onclick: run(async () => { await add(); }) }, t('Show more'));
   let cursor = '';
@@ -77,8 +84,8 @@ export const forgetCategories = () => { categories = undefined; };
 
 // The shop of a seller, null for things of the market itself.
 const shops = {};
-const shopOf = id => !id || !set.sellers ? Promise.resolve(null) : shops[id] ??= api('GET', `/${set.sellers}/${encodeURIComponent(id)}`).catch(() => null);
-const shopLink = shop => shop && h('a', { href: set.store ? link('s', shop.slug) : null }, shop.name);
+export const shopOf = id => !id || !set.sellers ? Promise.resolve(null) : shops[id] ??= api('GET', `/${set.sellers}/${encodeURIComponent(id)}`).catch(() => null);
+export const shopLink = shop => shop && h('a', { href: set.store ? link('s', shop.slug) : null }, shop.name);
 const cost = (now, was) => [money(now), was > now && [' ', h('s', {}, money(was))]];
 const tile = p => h('li', {}, h('a', { href: link('p', p.slug) },
   picture(p.images[0], p.name), h('span', { class: 'price' }, cost(p.price_cents, p.was_cents)), h('span', { class: 'title' }, p.name),
@@ -152,13 +159,13 @@ async function cart() {
     const change = (item, quantity) => run(async () => { try { paint(await api('PUT', '/cart/' + item.variant_id, { quantity: quantity() })); } catch (e) { paint(c); throw e; } });
     // Buyers pay to the seller, so each shop has its own order.
     const parts = set.sellers ? Object.entries(Object.groupBy(c.items, i => i.seller_id)) : [['', c.items]];
-    show(t('Cart'), parts.map(([seller, items]) => h('div', { class: 'two part' }, h('div', {}, parts.length > 1 || names[seller] ? h('h2', {}, names[seller] ? shopLink(names[seller]) : t('Our shop')) : null, h('table', { class: 'lines' }, h('tbody', {}, items.map(i => h('tr', {},
+    show(t('Cart'), parts.map(([seller, items]) => h('div', { class: 'two part' }, parts.length > 1 || names[seller] ? h('h2', {}, names[seller] ? shopLink(names[seller]) : t('Our shop')) : null, h('div', {}, h('table', { class: 'lines' }, h('tbody', {}, items.map(i => h('tr', {},
       h('td', {}, picture(i.image, i.product_name, 200)),
       h('td', {}, h('a', { href: link('p', i.product_slug) }, i.product_name), h('div', { class: 'muted' }, [i.variant_name, money(i.price_cents)].filter(Boolean).join(', ')), i.stock < i.quantity && h('div', { class: 'bad' }, t('Only {n} left', { n: i.stock }))),
       h('td', {}, h('input', { class: 'qty', type: 'number', min: 1, max: 999, value: i.quantity, 'aria-label': t('Quantity') + ' ' + i.product_name, onchange: e => { const n = e.target.valueAsNumber; change(i, () => n)(e); } })),
       h('td', { class: 'num price' }, money(i.price_cents * i.quantity)),
       h('td', {}, h('button', { type: 'button', 'aria-label': t('Remove') + ' ' + i.product_name, onclick: change(i, () => 0) }, '✕'))))))),
-    h('div', { class: 'sum' }, h('dl', {}, h('dt', { class: 'total' }, t('Subtotal')), h('dd', { class: 'total' }, money(items.reduce((sum, i) => sum + i.price_cents * i.quantity, 0)))), h('a', { class: 'btn primary', href: '#/checkout' + (set.sellers ? '/from/' + encodeURIComponent(seller) : '') }, t('Go to checkout'))))),
+    h('div', { class: 'sum' }, h('div', { class: 'stay' }, h('dl', {}, h('dt', { class: 'total' }, t('Subtotal')), h('dd', { class: 'total' }, money(items.reduce((sum, i) => sum + i.price_cents * i.quantity, 0)))), h('a', { class: 'btn primary', href: '#/checkout' + (set.sellers ? '/from/' + encodeURIComponent(seller) : '') }, t('Go to checkout')))))),
       parts.length > 1 && h('p', { class: 'muted' }, t('Each shop sends its own parcel, so you order from each shop.')));
   };
   return () => paint(now);
@@ -173,6 +180,7 @@ async function checkout(won, seller) {
   const shop = await shopOf(first ? first.seller_id : from.seller), cash = shop?.cash !== false, online = set.online && (shop ? shop.online : won && !first || !set.own_cash);
   const saved = set.addresses ? await api('GET', '/' + set.addresses).catch(() => []) : []; // a guest has none
   const sum = h('dl'), send = h('button', { class: 'primary' }, t('Place the order'));
+  let here = saved[0]; // the chosen address, undefined = a new one
   const fields = parts.map(([name, label], i) => h('label', {}, t(label), name === 'province' && set.provinces ? h('select', { name, required: true }, h('option', { value: '' }, ''), set.provinces.map(p => h('option', { value: p, selected: p === saved[0]?.province }, t(p)))) : h('input', { name, required: i < 3, maxlength: 200, value: saved[0]?.[name] ?? (name === 'country' ? 'Cambodia' : '') })));
   const extra = (set.extra || []).map(name => h('label', {}, set.texts[name] || name[0].toUpperCase() + name.slice(1), h('input', { name: 'data.' + name, maxlength: 200 })));
   let total;
@@ -185,14 +193,31 @@ async function checkout(won, seller) {
   let turn = 0;
   const quote = async () => {
     const mine = ++turn; send.disabled = true; total = undefined;
-    if (!page.checkValidity()) { send.disabled = false; return; } // the browser shows what is missing
+    const full = page.checkValidity(); // else only a first look at the price, the browser shows what is missing
     try {
       const o = await api('POST', at + '/orders?preview=1', read());
       if (mine !== turn) return;
       total = o.total_cents;
-      sum.replaceChildren(...[...o.items.map(i => [`${i.quantity} × ${i.product_name} ${i.variant_name}`, i.price_cents * i.quantity]), ...o.fees.map(f => [t(f.name), f.cents])].flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, money(b))]), h('dt', { class: 'total' }, t('Total')), h('dd', { class: 'total' }, money(total)));
+      const amount = i => won ? `${i.quantity} × ` : h('input', { class: 'qty', type: 'number', min: 1, max: 999, value: i.quantity, 'aria-label': t('Quantity') + ' ' + i.product_name, onchange: async e => {
+        e.stopPropagation();
+        const n = e.target.valueAsNumber;
+        try { if (n >= 1) showCount((await api('PUT', '/cart/' + i.variant_id, { quantity: n })).quantity); } catch (error) { failed(error); }
+        quote();
+      } });
+      sum.replaceChildren(...[...o.items.map(i => [[amount(i), h('span', {}, `${i.product_name} ${i.variant_name}`)], i.price_cents * i.quantity]), ...o.fees.map(f => [t(f.name), f.cents])].flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, money(b))]), h('dt', { class: 'total' }, t('Total')), h('dd', { class: 'total' }, money(total)));
+      send.textContent = t('Place the order') + ', ' + money(total);
       send.disabled = false;
-    } catch (e) { if (mine === turn) failed(e); }
+    } catch (e) { if (mine !== turn) return; if (full) failed(e); else send.disabled = false; }
+  };
+  const guest = set.addresses && document.querySelector('[data-user]')?.hidden !== false;
+  const entry = h('div', { hidden: !!here }, fields.slice(0, 3), h('div', { class: 'pair' }, fields.slice(3)), set.addresses && !guest && h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'keep', checked: true }), t('Save this address')));
+  const choose = a => {
+    here = a; entry.hidden = !!a;
+    for (const [name] of parts) {
+      const field = page.elements[name];
+      if (a?.[name] && field.options && ![...field.options].some(o => o.value === a[name])) field.add(new Option(a[name], a[name]));
+      field.value = a?.[name] ?? (name === 'country' ? 'Cambodia' : '');
+    }
   };
   const page = h('form', { class: 'two', onchange: quote, onsubmit: run(async () => {
     if (total === undefined) return quote();
@@ -207,16 +232,23 @@ async function checkout(won, seller) {
         return place();
       });
     } catch (e) { if (e.status === 409) setTimeout(quote); throw e; }
+    if (!here && page.elements.keep?.checked) api('POST', '/' + set.addresses, { ...read().address, label: '' }).catch(() => {}); // the order is saved already
     if (!won) api('GET', '/cart').then(c => showCount(c.quantity), () => {});
+    showOrders();
     if (order.payment === 'online') await pay(order); else location.hash = '#/o/' + order.id;
   }) }, h('div', {}, box(t('Address'),
-    saved.length > 1 && h('label', {}, t('Saved addresses'), h('select', { onchange: e => { for (const [name] of parts) page.elements[name].value = saved[e.target.value][name]; } }, saved.map((a, i) => h('option', { value: String(i) }, [a.label, a.line].filter(Boolean).join(', '))))),
-    fields.slice(0, 3), h('div', { class: 'pair' }, fields.slice(3)), h('label', {}, t('Note for the shop'), h('input', { name: 'note', maxlength: 1000 })), extra),
-    box(t('Payment'), cash && h('label', { class: 'check' }, h('input', { type: 'radio', name: 'payment', value: 'cash', checked: true }), t('Pay when it arrives')),
-    online && h('label', { class: 'check' }, h('input', { type: 'radio', name: 'payment', value: 'online', checked: !cash }), t('Pay online now')), shop && h('p', { class: 'muted' }, t('You pay to the shop {name}.', { name: shop.name })))),
+    saved.length > 0 && [...saved, undefined].map(a => h('label', { class: 'check pick' }, h('input', { type: 'radio', name: 'saved', checked: a === here, onchange: () => choose(a) }), a ? h('span', {}, [a.label, a.name].filter(Boolean).join(', '), h('small', {}, [a.phone, a.line, a.district, t(a.province)].filter(Boolean).join(', '))) : h('span', {}, t('Another address')))),
+    entry, h('label', {}, t('Note for the shop'), h('input', { name: 'note', maxlength: 1000 })), extra),
+    box(t('Payment'), cash && h('label', { class: 'check pick' }, h('input', { type: 'radio', name: 'payment', value: 'cash', checked: true }), t('Pay when it arrives')),
+    online && h('label', { class: 'check pick' }, h('input', { type: 'radio', name: 'payment', value: 'online', checked: !cash }), t('Pay online now')), shop && h('p', { class: 'muted' }, t('You pay to the shop {name}.', { name: shop.name })))),
   h('div', { class: 'sum' }, sum, send));
   if (!won && !(await api('GET', '/cart')).items.some(i => !set.sellers || i.seller_id === from.seller)) return cart();
-  return () => { show(t('Checkout'), page); quote(); };
+  return () => {
+    show(t('Checkout'), page);
+    // The address of an old order can miss something: then the fields are open.
+    if (here) { choose(here); entry.hidden = page.checkValidity(); }
+    quote();
+  };
 }
 // proveNumber: a small window for the code of a phone number, gives the number or null.
 const proveNumber = number => new Promise((resolve, reject) => {
@@ -265,15 +297,16 @@ async function order(id) {
   const ask = set.got && o.status === 'cancelled' && (await api('GET', `/${set.got}/${o.id}`).catch(() => ({}))).ask;
   const answer = got => run(async e => { await api('POST', `/${set.got}/${o.id}`, { got }); asked.replaceChildren(h('p', {}, t('Thank you.'))); });
   const asked = ask && h('div', {}, h('p', {}, t('The shop cancelled this order. Did you still get it?')), h('div', { class: 'row' }, h('button', { type: 'button', onclick: answer(true) }, t('Yes, I got it')), h('button', { type: 'button', onclick: answer(false) }, t('No'))));
-  return () => show(t('Order') + ' ' + o.id.slice(0, 8).toUpperCase(), details(o, ask ? box(t('One question'), asked) : open && h('div', { class: 'row' },
+  return () => show(t('Order') + ' ' + o.id.slice(0, 8).toUpperCase(), details(o, [ask ? box(t('One question'), asked) : open && h('div', { class: 'row' },
     o.payment === 'online' && o.pay_ref !== 'claimed' && h('button', { class: 'primary', type: 'button', onclick: run(() => pay(o)) }, t('Pay now')),
-    o.pay_ref !== 'claimed' && h('button', { class: 'bad', type: 'button', onclick: run(async () => { if (confirm(t('Cancel this order?'))) { await api('POST', `/orders/${o.id}/cancel`); go(); } }) }, t('Cancel the order'))), shop && box(t('Shop'), h('p', {}, shopLink(shop), shop.phone && [', ', h('a', { href: 'tel:' + shop.phone }, shop.phone)]), h('p', { class: 'muted' }, t('Questions, returns and money back: ask the shop.')))));
+    o.pay_ref !== 'claimed' && h('button', { class: 'bad', type: 'button', onclick: run(async () => { if (confirm(t('Cancel this order?'))) { await api('POST', `/orders/${o.id}/cancel`); showOrders(); go(); } }) }, t('Cancel the order'))), shop && box(t('Shop'), h('p', {}, shopLink(shop), o.status === 'delivered' && set.store && [', ', h('a', { href: link('s', shop.slug) + '#reviews' }, t('Rate this shop'))], shop.phone && [', ', h('a', { href: 'tel:' + shop.phone }, shop.phone)]), h('p', { class: 'muted' }, t('Questions, returns and money back: ask the shop.')))]));
 }
 
 let visit = 0;
 export async function go() {
   const mine = ++visit, [page, ...rest] = location.hash.replace(/^#\/?/, '').split('/').map(part => { try { return decodeURIComponent(part); } catch { return part; } });
   document.querySelector('#search input').value = page === 's' ? rest[0] : '';
+  if (set.staff && page !== 'admin') { location.replace('#/admin'); return; }
   try {
     const paint = await ({ '': () => shelf({}), popular: () => shelf({ popular: true }), c: () => shelf({ category: rest[0] }), s: () => shelf({ q: rest[0] }), p: () => product(rest[0]), ...(set.store && { '': () => leave(home), popular: () => leave(home + 'popular'), c: () => leave(link('c', rest[0])), s: () => leave(home + 'search?q=' + encodeURIComponent(rest[0])), p: () => leave(link('p', rest[0])) }), cart, wishes, checkout: () => checkout(...rest), orders, o: () => order(rest[0]),
       admin: async () => (await import('./admin.js')).admin(rest) }[page] || (() => { throw new Error(t('Page not found')); }))();
@@ -289,5 +322,9 @@ document.getElementById('search').addEventListener('submit', e => { e.preventDef
 document.querySelector('.skip').addEventListener('click', e => { e.preventDefault(); main.focus(); });
 addEventListener('hashchange', () => { go(); scrollTo(0, 0); });
 go();
-api('GET', '/cart').then(c => { showCount(c.quantity); for (const el of document.querySelectorAll('[data-user]')) el.hidden = !!c.guest; const enter = document.getElementById('enter'); if (c.guest && enter) enter.hidden = false; }, e => { const enter = document.getElementById('enter'); if (e instanceof SignIn && enter) enter.hidden = false; });
-if (set.admin) mayManage().then(pages => { document.getElementById('manage').hidden = !pages.length; }, () => {});
+api('GET', '/cart').then(c => { guest = !!c.guest; showCount(c.quantity); showOrders(); for (const el of document.querySelectorAll('[data-user]')) el.hidden = !!c.guest; const enter = document.getElementById('enter'); if (c.guest && enter) enter.hidden = false; }, e => { const enter = document.getElementById('enter'); if (e instanceof SignIn && enter) enter.hidden = false; });
+if (set.admin) mayManage().then(pages => { const link = document.getElementById('manage'); link.hidden = !pages.length; link.href = pages[0]?.url || '#/admin'; }, () => {});
+// The account menu closes with a click beside it, a choice, or Escape.
+const menu = document.querySelector('.mine details');
+document.addEventListener('click', e => { if (!e.target.closest('summary')) menu.open = false; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.firstElementChild.focus(); } });

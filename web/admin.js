@@ -1,7 +1,7 @@
-import { set, t, h, money, date, say, api, run, show, box, picture, more, state, details, go, forgetCategories, mayManage } from './page.js';
+import { set, t, h, money, date, say, api, run, show, box, picture, more, state, details, go, forgetCategories, mayManage, shopOf, shopLink } from './page.js';
 
 let pages = [];
-const tabs = now => h('nav', { class: 'tabs' }, [['', 'Orders'], ['sales', 'Sales'], ['products', 'Products'], ['categories', 'Categories'], ['coupons', 'Coupons']].filter(([path]) => pages.includes(path || 'orders')).map(([path, name]) => h('a', { href: '#/admin/' + path, 'aria-current': path === now ? 'page' : null }, t(name))), pages.filter(page => page.url).map(page => h('a', { href: page.url }, t(page.name))));
+const tabs = now => !set.staff && h('nav', { class: 'tabs' }, [['', 'Orders'], ['sales', 'Sales'], ['products', 'Products'], ['checks', 'Product checks'], ['categories', 'Categories'], ['coupons', 'Coupons']].filter(([path]) => pages.includes(path || 'orders')).map(([path, name]) => h('a', { href: '#/admin/' + path, 'aria-current': path === now ? 'page' : null }, t(name))), pages.filter(page => page.url).map(page => h('a', { href: page.url }, t(page.name))));
 const whole = set.currency === 'KHR', shown = cents => whole ? cents : (cents / 100).toFixed(2), cents = text => Math.round(Number(text) * (whole ? 1 : 100));
 const table = (head, body) => h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, head.map(name => h('th', { class: ['Total', 'Price', 'Stock', 'Products'].includes(name) && !head.includes('SKU') ? 'num' : null }, name && t(name))))), body));
 
@@ -27,11 +27,36 @@ async function order(id) {
     say(t('Saved')); go();
   }) }, box(t('Next step'), h('div', { class: 'pair' }, h('label', {}, t('Courier'), h('input', { name: 'courier', value: o.courier, list: 'couriers' }), h('datalist', { id: 'couriers' }, (set.couriers || []).map(c => h('option', { value: c.name })))), h('label', {}, t('Tracking number'), h('input', { name: 'tracking', value: o.tracking }))), h('label', {}, t('Note'), h('input', { name: 'note' })), next.includes('returned') && h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'restock' }), t('Returned: put the items back in stock')),
   h('div', { class: 'row' }, next.map(s => h('button', { value: s, class: s === 'cancelled' ? 'bad' : 'primary', disabled: waits && s !== 'cancelled' }, t(s))), !o.paid_at && h('button', { value: 'paid' }, t('Mark as paid')), o.paid_at && !o.refunded_at && ['cancelled', 'returned'].includes(o.status) && h('button', { value: 'refund' }, t('I gave the money back')))));
-  return () => show(t('Order') + ' ' + o.id.slice(0, 8).toUpperCase(), tabs(''), !o.paid_at && o.pay_ref === 'claimed' && h('p', { class: 'panel in' }, t('The buyer says it is paid. Look in your bank app, then press "Mark as paid".')), details(o, form));
+  return () => show(t('Order') + ' ' + o.id.slice(0, 8).toUpperCase(), tabs(''), !o.paid_at && o.pay_ref === 'claimed' && h('p', { class: 'panel in' }, t('The buyer says it is paid. Look in your bank app, then press "Mark as paid".')), set.people && !o.user_id.startsWith('guest:') && h('p', {}, h('a', { href: set.people + encodeURIComponent(o.user_id) + (o.status === 'delivered' ? '#reviews' : '') }, t(o.status === 'delivered' ? 'Rate this buyer' : 'Look at this buyer'))), details(o, form));
+}
+// checkText: what the staff said about a product, for its seller.
+const checkText = p => ({ waiting: t('In the shop, the staff still looks at it'), rejected: t('Not in the shop. Change it, then the staff looks again.'), fixed: t('Not in the shop until the staff has looked again'), banned: t('Banned, it does not come back to the shop') })[p.check];
+const checkNote = p => checkText(p) && [h('div', { class: p.check === 'waiting' ? 'muted' : 'bad' }, checkText(p)), p.reason && h('div', {}, h('b', {}, t('Reason') + ': '), p.reason)];
+async function checks(status = 'open') {
+  const names = { open: t('To check'), approved: t('approved'), rejected: t('rejected'), banned: t('banned') }, body = h('tbody');
+  const pages = more(async cursor => {
+    const page = await api('GET', '/admin/checks?' + new URLSearchParams({ status, cursor }));
+    await Promise.all(page.items.map(async p => { p.shop = await shopOf(p.owner_id); }));
+    return page;
+  }, body, p => {
+    const reason = h('input', { maxlength: 1000, placeholder: t('Reason, the seller reads it'), 'aria-label': t('Reason, the seller reads it') });
+    const button = (to, name, kind) => p.check !== to && h('button', { type: 'button', class: kind, onclick: run(async () => {
+      if (to !== 'approved' && !reason.value.trim()) { reason.focus(); throw new Error(t('Write a reason first.')); }
+      if (to === 'banned' && !confirm(t('Ban this product? The seller cannot change it any more.'))) return;
+      await api('PUT', '/admin/checks/' + p.id, { status: to, reason: reason.value }); say(t('Saved')); await go();
+    }) }, name);
+    return h('tr', { class: 'check-of' }, h('td', {}, h('div', { class: 'row' }, p.images.length ? p.images.map(url => h('a', { href: url, target: '_blank', rel: 'noopener' }, picture(url, p.name, 200))) : picture('', p.name))),
+      h('td', {}, h('b', {}, set.store && ['waiting', 'approved'].includes(p.check) ? h('a', { href: set.store + 'p/' + encodeURIComponent(p.slug), target: '_blank' }, p.name) : p.name), h('div', { class: 'muted' }, [p.brand, date(p.created_at)].filter(Boolean).join(', ')), p.description && h('details', {}, h('summary', {}, t('Description')), h('p', { class: 'text' }, p.description)),
+        p.check === 'fixed' && h('div', { class: 'bad' }, t('The seller changed it')), p.reason && h('div', {}, h('b', {}, t('Reason') + ': '), p.reason)),
+      h('td', {}, shopLink(p.shop)), h('td', { class: 'num price' }, money(p.price_cents)), h('td', {}, reason, h('div', { class: 'row' }, button('approved', t('Approve'), 'primary'), button('rejected', t('Reject')), button('banned', t('Ban'), 'bad'))));
+  });
+  await pages.add();
+  return () => show(t('Product checks'), tabs('checks'), h('label', { class: 'short' }, t('Status'), h('select', { onchange: e => { location.hash = '#/admin/checks/' + e.target.value; } }, Object.entries(names).map(([value, name]) => h('option', { value, selected: value === status }, name)))),
+    body.children.length ? table(['Images', 'Product', 'Shop', 'Price', ''], body) : h('p', { class: 'muted' }, t('Nothing to check.')), pages.button);
 }
 async function products() {
   const body = h('tbody');
-  const pages = more(cursor => api('GET', '/admin/products?cursor=' + cursor), body, p => h('tr', {}, h('td', {}, picture(p.images[0], p.name, 200)), h('td', {}, h('a', { href: '#/admin/p/' + p.id }, p.name), p.hidden && h('div', { class: 'muted' }, t('hidden'))), h('td', { class: 'num' + (p.stock < 1 ? ' bad' : '') }, p.stock), h('td', { class: 'num price' }, money(p.price_cents))));
+  const pages = more(cursor => api('GET', '/admin/products?cursor=' + cursor), body, p => h('tr', {}, h('td', {}, picture(p.images[0], p.name, 200)), h('td', {}, h('a', { href: '#/admin/p/' + p.id }, p.name), p.hidden && h('div', { class: 'muted' }, t('hidden')), checkNote(p)), h('td', { class: 'num' + (p.stock < 1 ? ' bad' : '') }, p.stock), h('td', { class: 'num price' }, money(p.price_cents))));
   await pages.add();
   return () => show(t('Products'), tabs('products'), h('a', { class: 'btn primary', href: '#/admin/p/new' }, t('New product')), set.excel && h('details', { class: 'panel' }, h('summary', { class: 'in' }, t('Change many products with Excel')), h('div', { class: 'in' }, h('p', {}, h('a', { class: 'btn', href: set.excel }, t('Download my products'))), h('p', { class: 'muted' }, t('Change the file and send it back. A row with a known SKU changes that product, a new SKU makes a new one. Write how many came in under "add stock". Nothing is deleted.')),
     h('label', {}, t('Send the file (.xlsx or .csv)'), h('input', { type: 'file', accept: '.xlsx,.csv,.tsv', onchange: run(async e => {
@@ -81,7 +106,7 @@ async function product(id) {
   box(t('Options'), table(['Option', 'SKU', 'Condition', 'Price', 'Old price', 'Stock', ''], rows), h('p', {}, h('button', { type: 'button', onclick: () => addRow({ name: '', sku: '', stock: 0, price_cents: 0, was_cents: 0 }) }, t('Add an option')))),
   h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'hide', checked: !!p.hidden }), t('Hide it in the shop')),
   h('div', { class: 'row end' }, h('button', { class: 'primary' }, t('Save')), !fresh && h('button', { class: 'bad', type: 'button', onclick: run(async () => { if (confirm(t('Delete this product?'))) { await api('DELETE', '/admin/products/' + p.id); location.hash = '#/admin/products'; } }) }, t('Delete'))));
-  return () => show(fresh ? t('New product') : p.name, tabs('products'), form);
+  return () => show(fresh ? t('New product') : p.name, tabs('products'), checkText(p) && h('div', { class: 'panel in' }, checkNote(p)), form);
 }
 async function categories() {
   const all = await api('GET', '/categories'), names = Object.fromEntries(all.map(c => [c.id, c.name]));
@@ -121,6 +146,7 @@ async function coupons() {
 }
 export const admin = async ([page = '', id]) => {
   pages = await mayManage();
+  if (!set.staff && pages[0]?.url) { location.replace(pages[0].url); return () => {}; } // the staff has its own pages
   if (!page && !pages.includes('orders')) page = pages[0] || '';
-  return ({ '': orders, o: () => order(id), products, p: () => product(id), categories, sales: () => sales(id), coupons }[page] || orders)();
+  return ({ '': orders, o: () => order(id), products, checks: () => checks(id), p: () => product(id), categories, sales: () => sales(id), coupons }[page] || orders)();
 };
