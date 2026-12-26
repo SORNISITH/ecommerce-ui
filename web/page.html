@@ -13,6 +13,7 @@
   <form id="search" role="search"><input type="search" name="q" placeholder="{{.Search}}" aria-label="{{.Search}}" autocomplete="off"><button aria-label="{{.Search}}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.500 15.500L21 21"/></svg></button></form>
   <nav>{{if .Config.HomeURL}}<a href="{{.Config.HomeURL}}">{{.Home}}</a>{{end}}{{range .Config.Links}}<a href="{{.URL}}">{{.Name}}</a>{{end}}</nav>
   <div class="mine">
+    {{if .Config.Languages}}{{$lang := .Config.Lang}}<label class="lang"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18"/></svg><span>{{$lang}}</span><select data-lang aria-label="{{.Language}}">{{range .Config.Languages}}<option value="{{.Code}}" lang="{{.Code}}"{{if eq .Code $lang}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>{{end}}
     <a href="#/orders" id="orders" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9"/></svg><span>{{.Orders}}</span> <b id="open"></b></a>
     {{if .Config.LoginURL}}<a href="{{.Config.LoginURL}}" id="enter" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20.500c0-7 16-7 16 0"/></svg><span>{{.SignIn}}</span></a>{{end}}
     <details data-user hidden><summary><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20.500c0-7 16-7 16 0"/></svg><span>{{.Account}}</span></summary><div class="menu">{{range .Config.Account}}<a href="{{.URL}}">{{.Name}}</a>{{end}}{{if .Config.AccountURL}}<a href="{{.Config.AccountURL}}">{{.Account}}</a>{{end}}<a href="#/orders">{{.Orders}}</a><a href="#/wishes">{{.Saved}}</a><a href="#/admin" id="manage" hidden>{{.Manage}}</a>{{if .Config.LogoutURL}}<form method="post" action="{{.Config.LogoutURL}}"><button>{{.SignOut}}</button></form>{{end}}</div></details>
@@ -20,7 +21,8 @@
   </div>
 </header>
 <main id="main" tabindex="-1"></main>
-<footer{{if .Staff}} hidden{{end}}>{{.Config.Title}}</footer>
+<footer{{if .Staff}} hidden{{end}}><nav><a class="name" href="{{if .Config.Store}}{{.Config.Store}}{{else}}#/{{end}}">{{.Config.Title}}</a>{{range .Config.Links}}<a href="{{.URL}}">{{.Name}}</a>{{end}}</nav>
+{{if .Config.Languages}}<div class="end">{{if .Config.Languages}}{{$lang := .Config.Lang}}<div role="group" aria-label="{{.Language}}">{{range .Config.Languages}}<button type="button" data-lang="{{.Code}}" lang="{{.Code}}"{{if eq .Code $lang}} aria-current="true"{{end}}>{{.Name}}</button>{{end}}</div>{{end}}</div>{{end}}</footer>
 <div id="note" role="status" hidden></div>
 <script type="application/json" id="settings">{{.Settings}}</script>
 <script type="module" src="{{.Base}}/page.js"></script>

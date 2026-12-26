@@ -54,6 +54,10 @@ export const picture = (url, name, width = 400) => {
 // box: a panel with a grey head.
 export const box = (title, ...children) => h('section', { class: 'panel' }, h('h2', {}, title), h('div', { class: 'in' }, children));
 let guest = false;
+for (const kind of ['change', 'click']) document.addEventListener(kind, event => {
+  const at = event.target.closest?.('[data-lang]'), lang = kind === 'change' ? at?.value : at?.dataset.lang;
+  if (lang) fetch(set.lang_api, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lang }) }).then(() => location.reload());
+});
 const showCount = n => { count.textContent = n; count.hidden = !n; try { localStorage.nzCart = guest ? 'g' + n : n; } catch { /* no storage */ } };
 // showOrders: how many orders are on the way; kept for the pages of storefront-ui.
 const showOrders = () => api('GET', '/orders?limit=50').then(({ items }) => {

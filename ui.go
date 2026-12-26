@@ -54,8 +54,12 @@ type Config struct {
 	LogoutURL string
 	// Title: "Shop" (default)
 	Title string
-	// Lang: "en" (default) | "km"
+	// Lang: "en" (default) | "km" | "vi" | "zh"
 	Lang string
+	// Languages: []ecommerceui.Language{{Code: "en", Name: "English"}, {Code: "km", Name: "ខ្មែរ"}} -> a list to choose, needs LangAPI and one module for each language, see lang.Pages of lang-api
+	Languages []Language
+	// LangAPI: "/api/lang" of lang-api, gets {"lang": "km"}
+	LangAPI string
 	// Texts: {"Add to cart": "Buy"} -> changes a text, the key is the English one
 	Texts map[string]string
 	// Files: "/api/files" -> upload images and show small ones with file-api
@@ -97,6 +101,9 @@ type Config struct {
 	// CSS: ":root{--primary:#a30}" -> added to the page
 	CSS string
 }
+
+// Language [Public]: one language to choose.
+type Language struct{ Code, Name string }
 
 // Link [Public]: one link on top of the page.
 type Link struct{ Name, URL string }
@@ -163,6 +170,9 @@ func (m *Module) Mount(router gin.IRouter, host Host) error {
 	if !(c.Scale >= 0.5 && c.Scale <= 3) {
 		return errors.New("ecommerce-ui: Scale must be 0.5 to 3")
 	}
+	if len(c.Languages) > 0 && c.LangAPI == "" {
+		return errors.New("ecommerce-ui: Languages needs LangAPI")
+	}
 	if c.Coupons != "" && !slices.Contains(c.Extra, "coupon") {
 		c.Extra = append(slices.Clone(c.Extra), "coupon")
 	}
@@ -197,9 +207,9 @@ func (m *Module) Mount(router gin.IRouter, host Host) error {
 	}
 	data := map[string]any{
 		"Config": c, "CSS": template.CSS(sheet + c.CSS), "Base": base,
-		"Search": text("Search"), "Cart": text("Cart"), "Orders": text("Orders"), "Saved": text("Saved"), "Manage": text("Manage"), "Skip": text("Go to the content"), "Home": text("Home"), "Account": text("Account"), "SignIn": text("Sign in"), "SignOut": text("Sign out"),
+		"Language": text("Language"), "Search": text("Search"), "Cart": text("Cart"), "Orders": text("Orders"), "Saved": text("Saved"), "Manage": text("Manage"), "Skip": text("Go to the content"), "Home": text("Home"), "Account": text("Account"), "SignIn": text("Sign in"), "SignOut": text("Sign out"),
 		"Settings": map[string]any{
-			"api": c.API, "login": c.LoginURL, "lang": c.Lang, "files": c.Files, "addresses": c.Addresses, "coupons": c.Coupons, "invoices": c.Invoices, "store": c.Store, "rights": c.Rights, "sellers": c.Sellers, "own_cash": c.OwnCash, "provinces": c.Provinces, "couriers": c.Couriers, "phone": c.Phone, "got": c.Got, "people": c.People, "excel": c.Excel, "extra": c.Extra, "texts": texts,
+			"api": c.API, "login": c.LoginURL, "lang": c.Lang, "lang_api": c.LangAPI, "files": c.Files, "addresses": c.Addresses, "coupons": c.Coupons, "invoices": c.Invoices, "store": c.Store, "rights": c.Rights, "sellers": c.Sellers, "own_cash": c.OwnCash, "provinces": c.Provinces, "couriers": c.Couriers, "phone": c.Phone, "got": c.Got, "people": c.People, "excel": c.Excel, "extra": c.Extra, "texts": texts,
 			"currency": host.Currency, "online": host.Online, "admin": host.Admin, "flow": host.Flow, "conditions": host.Conditions,
 		},
 	}

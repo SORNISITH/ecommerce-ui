@@ -30,7 +30,8 @@ err := ecommerceui.New(ecommerceui.Config{Router: r, API: "/api/shop", LoginURL:
 | `LogoutURL` `AccountURL` `HomeURL` | `string` | none; links on top and in the account menu |
 | `Account` | `[]Link` | none; more links in the account menu |
 | `Title` | `string` | `"Shop"` |
-| `Lang` | `string` | `"en"`, `"km"` |
+| `Lang` | `string` | `"en"`, `"km"`, `"vi"`, `"zh"` |
+| `Languages` `LangAPI` | `[]Language{Code, Name}` `string` | none; a list to choose, `"/api/lang"` of `lang-api`; one module for each language with `lang.Pages` |
 | `Texts` | `map[string]string` | none; changes a text, the key is the English one |
 | `Files` | `string` | none; `"/api/files"`: upload and small images with `file-api` |
 | `Addresses` | `string` | none; `"/api/addresses"`: saved addresses of `address-api` |
