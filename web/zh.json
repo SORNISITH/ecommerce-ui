@@ -85,7 +85,7 @@
   "Upload images": "上传图片",
   "Date": "日期",
   "Phone": "电话",
-  "House and street": "门牌号和街道",
+  "House, street, or a place near it": "门牌号、街道，或附近的地点",
   "Village": "村",
   "Commune": "乡",
   "District": "区/县",
@@ -196,5 +196,15 @@
   "Ban": "禁止",
   "Nothing to check.": "没有需要审核的内容。",
   "Images": "图片",
-  "this product is banned": "这个商品已被禁止"
+  "this product is banned": "这个商品已被禁止",
+  "House 12, Street 271, near the market": "271 街 12 号，市场附近",
+  "See it on the map": "在地图上查看",
+  "Please check the province.": "请核对省份。",
+  "Village and commune, if you know them": "村和乡镇（如果知道）",
+  "ID card": "身份证",
+  "Send your ID card one time: front, back and a photo of you. Then you can order at once.": "只需提交一次身份证：正面、背面和您的照片。之后即可立即下单。",
+  "First show who you are": "请先验证您的身份",
+  "Only our staff sees the pictures. They are encrypted, and deleted after we have looked at them.": "只有我们的员工能看到照片。照片会加密，审核后即删除。",
+  "Send my ID card": "提交身份证",
+  "Pin location": "标记位置"
 }

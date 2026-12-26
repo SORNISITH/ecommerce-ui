@@ -31,10 +31,14 @@ err := ecommerceui.New(ecommerceui.Config{Router: r, API: "/api/shop", LoginURL:
 | `Account` | `[]Link` | none; more links in the account menu |
 | `Title` | `string` | `"Shop"` |
 | `Lang` | `string` | `"en"`, `"km"`, `"vi"`, `"zh"` |
-| `Languages` `LangAPI` | `[]Language{Code, Name}` `string` | none; a list to choose, `"/api/lang"` of `lang-api`; one module for each language with `lang.Pages` |
+| `Languages` `LangAPI` | `[]Language{Code, Name, Flag}` `string` | none; a list to choose, `"/api/lang"` of `lang-api`; one module for each language with `lang.Pages` |
 | `Texts` | `map[string]string` | none; changes a text, the key is the English one |
 | `Files` | `string` | none; `"/api/files"`: upload and small images with `file-api` |
 | `Addresses` | `string` | none; `"/api/addresses"`: saved addresses of `address-api` |
+| `Me` | `string` | none; `"/api/users/me"` of `user-api`: name and phone are filled in at the checkout |
+| `IDCheck` `IDPage` | `string` | none; `"/api/members/check"` of `member-api`, `"/profile"`: the checkout first asks for an ID document; refuse the order on your server too |
+| `MapURL` | `string` | none; `"/map/pin.js"` of `map-ui`: button "Pin location", the order keeps the place as `address.map` |
+| `Places` | `map[string][2]float64` | none; `{"Phnom Penh": {11.556, 104.928}}`: a pin chooses the nearest province |
 | `Coupons` | `string` | none; `"/api/coupons"`: coupon page and field at the checkout, `order.Data["coupon"]`, with `coupon-api` |
 | `Invoices` | `string` | none; `"/api/shop/invoices"`: link to the PDF of an order |
 | `Links` | `[]Link{Name, URL}` | none; more links on top |

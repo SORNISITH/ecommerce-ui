@@ -66,6 +66,16 @@ type Config struct {
 	Files string
 	// Addresses: "/api/addresses" -> choose a saved address of address-api
 	Addresses string
+	// Me: "/api/users/me" of user-api -> name and phone are filled in at the checkout
+	Me string
+	// IDCheck: "/api/members/check" of member-api -> the checkout first asks for an ID document; your server must refuse the order too
+	IDCheck string
+	// IDPage: "/profile" -> where the user sends it, gets ?back=/shop
+	IDPage string
+	// MapURL: "/map/pin.js" of map-ui -> button "Pin location" at the checkout
+	MapURL string
+	// Places: map[string][2]float64{"Phnom Penh": {11.556, 104.928}} -> a pin on the map chooses the nearest of Provinces
+	Places map[string][2]float64
 	// Coupons: "/api/coupons" -> coupon page for the owner and a coupon field at the checkout (order.Data["coupon"])
 	Coupons string
 	// Invoices: "/api/shop/invoices" -> link to the PDF of an order, {Invoices}/{order ID}
@@ -103,7 +113,11 @@ type Config struct {
 }
 
 // Language [Public]: one language to choose.
-type Language struct{ Code, Name string }
+type Language struct {
+	Code string // "km"
+	Name string // "ខ្មែរ"
+	Flag string // "/flags/km.svg", a small picture 3:2; "" -> none
+}
 
 // Link [Public]: one link on top of the page.
 type Link struct{ Name, URL string }
@@ -209,7 +223,7 @@ func (m *Module) Mount(router gin.IRouter, host Host) error {
 		"Config": c, "CSS": template.CSS(sheet + c.CSS), "Base": base,
 		"Language": text("Language"), "Search": text("Search"), "Cart": text("Cart"), "Orders": text("Orders"), "Saved": text("Saved"), "Manage": text("Manage"), "Skip": text("Go to the content"), "Home": text("Home"), "Account": text("Account"), "SignIn": text("Sign in"), "SignOut": text("Sign out"),
 		"Settings": map[string]any{
-			"api": c.API, "login": c.LoginURL, "lang": c.Lang, "lang_api": c.LangAPI, "files": c.Files, "addresses": c.Addresses, "coupons": c.Coupons, "invoices": c.Invoices, "store": c.Store, "rights": c.Rights, "sellers": c.Sellers, "own_cash": c.OwnCash, "provinces": c.Provinces, "couriers": c.Couriers, "phone": c.Phone, "got": c.Got, "people": c.People, "excel": c.Excel, "extra": c.Extra, "texts": texts,
+			"api": c.API, "login": c.LoginURL, "lang": c.Lang, "lang_api": c.LangAPI, "files": c.Files, "addresses": c.Addresses, "me": c.Me, "id_check": c.IDCheck, "id_page": c.IDPage, "places": c.Places, "map_url": c.MapURL, "coupons": c.Coupons, "invoices": c.Invoices, "store": c.Store, "rights": c.Rights, "sellers": c.Sellers, "own_cash": c.OwnCash, "provinces": c.Provinces, "couriers": c.Couriers, "phone": c.Phone, "got": c.Got, "people": c.People, "excel": c.Excel, "extra": c.Extra, "texts": texts,
 			"currency": host.Currency, "online": host.Online, "admin": host.Admin, "flow": host.Flow, "conditions": host.Conditions,
 		},
 	}

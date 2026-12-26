@@ -54,8 +54,8 @@ export const picture = (url, name, width = 400) => {
 // box: a panel with a grey head.
 export const box = (title, ...children) => h('section', { class: 'panel' }, h('h2', {}, title), h('div', { class: 'in' }, children));
 let guest = false;
-for (const kind of ['change', 'click']) document.addEventListener(kind, event => {
-  const at = event.target.closest?.('[data-lang]'), lang = kind === 'change' ? at?.value : at?.dataset.lang;
+document.addEventListener('click', event => {
+  const lang = event.target.closest?.('[data-lang]')?.dataset.lang;
   if (lang) fetch(set.lang_api, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lang }) }).then(() => location.reload());
 });
 const showCount = n => { count.textContent = n; count.hidden = !n; try { localStorage.nzCart = guest ? 'g' + n : n; } catch { /* no storage */ } };
@@ -175,22 +175,48 @@ async function cart() {
   return () => paint(now);
 }
 
-const parts = [['name', 'Name'], ['phone', 'Phone'], ['line', 'House and street'], ['village', 'Village'], ['commune', 'Commune'], ['district', 'District'], ['province', 'Province'], ['country', 'Country']];
+const mapLink = point => h('a', { href: 'https://www.google.com/maps?q=' + encodeURIComponent(point), target: '_blank', rel: 'noopener noreferrer' }, t('See it on the map'));
+const parts = [['name', 'Name'], ['phone', 'Phone'], ['line', 'House, street, or a place near it'], ['village', 'Village'], ['commune', 'Commune'], ['district', 'District'], ['province', 'Province'], ['country', 'Country']];
+const known = { name: 'name', phone: 'tel', line: 'street-address', district: 'address-level2', province: 'address-level1', country: 'country-name' }; // the browser fills these
 async function checkout(won, seller) {
+  if (set.id_check) {
+    const { status, reason } = await api('GET', '/' + set.id_check);
+    if (status !== 'waiting' && status !== 'passed') return () => show(t('First show who you are'), box(t('ID card'),
+      h('p', {}, t('Send your ID card one time: front, back and a photo of you. Then you can order at once.')), reason && h('p', { class: 'bad' }, reason),
+      h('p', { class: 'muted' }, t('Only our staff sees the pictures. They are encrypted, and deleted after we have looked at them.')),
+      h('a', { class: 'btn primary', href: `${set.id_page}?back=${encodeURIComponent(location.pathname + location.hash)}#check` }, t('Send my ID card'))));
+  }
   const from = won === 'from' && set.sellers ? { seller: seller || '' } : {};
   if (won === 'from') won = undefined;
   const at = won ? '/won/' + encodeURIComponent(won) : ''; // one item at its own price, a route of your app
   const first = won && set.sellers ? await api('POST', at + '/orders?preview=1', { address: {} }).catch(e => { if (e instanceof SignIn) throw e; return null; }) : null;
   const shop = await shopOf(first ? first.seller_id : from.seller), cash = shop?.cash !== false, online = set.online && (shop ? shop.online : won && !first || !set.own_cash);
   const saved = set.addresses ? await api('GET', '/' + set.addresses).catch(() => []) : []; // a guest has none
+  const me = set.me && !saved.length ? await api('GET', '/' + set.me).catch(() => null) : null; // a guest has none
+  const blank = { name: me && ([me.first_name, me.last_name].filter(Boolean).join(' ') || me.display_name), phone: me?.phone, country: 'Cambodia' };
   const sum = h('dl'), send = h('button', { class: 'primary' }, t('Place the order'));
   let here = saved[0]; // the chosen address, undefined = a new one
-  const fields = parts.map(([name, label], i) => h('label', {}, t(label), name === 'province' && set.provinces ? h('select', { name, required: true }, h('option', { value: '' }, ''), set.provinces.map(p => h('option', { value: p, selected: p === saved[0]?.province }, t(p)))) : h('input', { name, required: i < 3, maxlength: 200, value: saved[0]?.[name] ?? (name === 'country' ? 'Cambodia' : '') })));
+  const start = here || blank;
+  const fields = parts.map(([name, label], i) => h('label', {}, t(label), name === 'province' && set.provinces ? h('select', { name, required: true }, h('option', { value: '' }, ''), set.provinces.map(p => h('option', { value: p, selected: p === start.province }, t(p)))) : h('input', { name, type: name === 'phone' ? 'tel' : 'text', autocomplete: known[name], placeholder: name === 'line' && t('House 12, Street 271, near the market'), required: i < 3, maxlength: 200, value: start[name] || '' })));
+  // The place on the map, for the courier.
+  const pin = h('input', { type: 'hidden', name: 'map' }), where = h('p', { class: 'muted', role: 'status' });
+  const mark = (point, text) => { pin.value = point || ''; where.replaceChildren(...(pin.value ? [mapLink(point), ' ', h('button', { type: 'button', class: 'link', onclick: () => mark('') }, t('Remove'))] : []), text ? ' ' + text : ''); };
+  const locate = set.map_url && h('button', { type: 'button', onclick: run(async () => {
+    const { pick } = await import(set.map_url), point = await pick({ point: pin.value });
+    if (!point) return;
+    const [y, x] = point.split(',').map(Number), far = ([lat, lng]) => Math.hypot(lat - y, (lng - x) * Math.cos(y * Math.PI / 180));
+    const [near] = Object.keys(set.places || {}).sort((a, b) => far(set.places[a]) - far(set.places[b])), field = page.elements.province;
+    const guess = !field.value && near && far(set.places[near]) < 1.5; // 1.5 degrees, about 160 km
+    if (guess) field.value = near;
+    mark(point, guess && t('Please check the province.'));
+    quote();
+  }) }, '📍 ' + t('Pin location'));
   const extra = (set.extra || []).map(name => h('label', {}, set.texts[name] || name[0].toUpperCase() + name.slice(1), h('input', { name: 'data.' + name, maxlength: 200 })));
   let total;
   const read = () => {
     const form = new FormData(page), out = { ...from, address: {}, data: {}, payment: form.get('payment'), note: form.get('note') };
     for (const [name] of parts) out.address[name] = form.get(name).trim();
+    if (pin.value) out.address.map = pin.value;
     for (const name of set.extra || []) if (form.get('data.' + name).trim()) out.data[name] = form.get('data.' + name).trim();
     return out;
   };
@@ -214,13 +240,14 @@ async function checkout(won, seller) {
     } catch (e) { if (mine !== turn) return; if (full) failed(e); else send.disabled = false; }
   };
   const guest = set.addresses && document.querySelector('[data-user]')?.hidden !== false;
-  const entry = h('div', { hidden: !!here }, fields.slice(0, 3), h('div', { class: 'pair' }, fields.slice(3)), set.addresses && !guest && h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'keep', checked: true }), t('Save this address')));
+  const entry = h('div', { hidden: !!here }, h('div', { class: 'pair' }, fields[0], fields[1]), locate && h('div', {}, locate, where), pin, h('div', { class: 'pair' }, fields[6], fields[5]), fields[2],
+    h('details', {}, h('summary', {}, t('Village and commune, if you know them')), h('div', { class: 'pair' }, fields[3], fields[4], fields[7])), set.addresses && !guest && h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'keep', checked: true }), t('Save this address')));
   const choose = a => {
-    here = a; entry.hidden = !!a;
+    here = a; entry.hidden = !!a; mark(a?.map);
     for (const [name] of parts) {
       const field = page.elements[name];
       if (a?.[name] && field.options && ![...field.options].some(o => o.value === a[name])) field.add(new Option(a[name], a[name]));
-      field.value = a?.[name] ?? (name === 'country' ? 'Cambodia' : '');
+      field.value = (a || blank)[name] || '';
     }
   };
   const page = h('form', { class: 'two', onchange: quote, onsubmit: run(async () => {
@@ -292,7 +319,7 @@ const tracking = o => {
 };
 export const details = (o, actions) => h('div', { class: 'two' }, h('div', {}, box(t('Order'),
   h('p', {}, state(o.status), ', ', o.paid_at ? t('paid') : o.pay_ref === 'claimed' ? t('the buyer says it is paid') : t('not paid'), o.refunded_at && [', ', t('money given back')], tracking(o)),
-  h('p', {}, o.address.name, ', ', o.address.phone, h('br'), parts.slice(2).map(([k]) => o.address[k]).filter(Boolean).join(', ')), o.note && h('p', {}, o.note), set.invoices && h('p', {}, h('a', { href: `${set.invoices}/${o.id}` }, t('Invoice (PDF)'))),
+  h('p', {}, o.address.name, ', ', o.address.phone, h('br'), parts.slice(2).map(([k]) => o.address[k]).filter(Boolean).join(', '), o.address.map && [h('br'), mapLink(o.address.map)]), o.note && h('p', {}, o.note), set.invoices && h('p', {}, h('a', { href: `${set.invoices}/${o.id}` }, t('Invoice (PDF)'))),
   Object.entries(o.data).map(([k, v]) => h('p', {}, t(k), ': ', String(v)))),
   box(t('History'), h('table', {}, h('tbody', {}, o.history.map(s => h('tr', {}, h('td', {}, date(s.created_at)), h('td', {}, t(s.status)), h('td', {}, s.note)))))), actions),
 h('div', { class: 'sum' }, h('dl', {}, o.items.map(i => [h('dt', {}, `${i.quantity} × ${i.product_name} ${i.variant_name}`), h('dd', {}, money(i.price_cents * i.quantity))]), o.fees.map(f => [h('dt', {}, t(f.name)), h('dd', {}, money(f.cents))]), h('dt', { class: 'total' }, t('Total')), h('dd', { class: 'total' }, money(o.total_cents)))));
@@ -328,7 +355,8 @@ addEventListener('hashchange', () => { go(); scrollTo(0, 0); });
 go();
 api('GET', '/cart').then(c => { guest = !!c.guest; showCount(c.quantity); showOrders(); for (const el of document.querySelectorAll('[data-user]')) el.hidden = !!c.guest; const enter = document.getElementById('enter'); if (c.guest && enter) enter.hidden = false; }, e => { const enter = document.getElementById('enter'); if (e instanceof SignIn && enter) enter.hidden = false; });
 if (set.admin) mayManage().then(pages => { const link = document.getElementById('manage'); link.hidden = !pages.length; link.href = pages[0]?.url || '#/admin'; }, () => {});
-// The account menu closes with a click beside it, a choice, or Escape.
-const menu = document.querySelector('.mine details');
-document.addEventListener('click', e => { if (!e.target.closest('summary')) menu.open = false; });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.firstElementChild.focus(); } });
+// A menu closes with a click beside it, a choice, or Escape.
+for (const menu of document.querySelectorAll('.mine details')) {
+  document.addEventListener('click', e => { if (e.target.closest('summary')?.parentNode !== menu) menu.open = false; });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.firstElementChild.focus(); } });
+}
