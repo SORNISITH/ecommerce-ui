@@ -26,6 +26,11 @@ import (
 //go:embed web
 var webFS embed.FS
 
+// sheet [Private]: in every page, Firefox shows a page without style while it waits for a file.
+//
+//go:embed web/page.css
+var sheet string
+
 var pageTemplate = template.Must(template.ParseFS(webFS, "web/page.html"))
 
 // Config [Public]: settings and dependencies.
@@ -155,7 +160,7 @@ func (m *Module) Mount(router gin.IRouter, host Host) error {
 	base := basePath(router) + c.Prefix
 	var page bytes.Buffer
 	if err := pageTemplate.Execute(&page, map[string]any{
-		"Config": c, "CSS": template.CSS(c.CSS), "Base": base,
+		"Config": c, "CSS": template.CSS(sheet + c.CSS), "Base": base,
 		"Search": text("Search"), "Cart": text("Cart"), "Orders": text("Orders"), "Manage": text("Manage"), "Skip": text("Go to the content"), "Home": text("Home"), "Account": text("Account"), "SignIn": text("Sign in"), "SignOut": text("Sign out"),
 		"Settings": map[string]any{
 			"api": c.API, "login": c.LoginURL, "lang": c.Lang, "files": c.Files, "addresses": c.Addresses, "coupons": c.Coupons, "invoices": c.Invoices, "store": c.Store, "rights": c.Rights, "extra": c.Extra, "texts": texts,
