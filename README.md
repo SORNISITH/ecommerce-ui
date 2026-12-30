@@ -1,5 +1,7 @@
 # ecommerce-ui: Shop pages for Go
 
+**[Example](https://sornisith.github.io/example/ecommerce-ui)**
+
 Ready pages for a shop: products, search, cart, checkout, orders, and a part for the seller. It talks to the API of `ecommerce`. English and Khmer, light and dark, phone and desktop.
 
 ![ecommerce-ui](screenshot.png)
