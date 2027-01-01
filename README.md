@@ -38,6 +38,7 @@ err := ecommerceui.New(ecommerceui.Config{Router: r, API: "/api/shop", LoginURL:
 | `Files` | `string` | none; `"/api/files"`: upload and small images with `file-api` |
 | `Addresses` | `string` | none; `"/api/addresses"`: saved addresses of `address-api` |
 | `Me` | `string` | none; `"/api/users/me"` of `user-api`: name and phone are filled in at the checkout |
+| `BellURL` | `string` | none; `"/api/notify/bell.js"`: the bell of `notify-api` |
 | `IDCheck` `IDPage` | `string` | none; `"/api/members/check"` of `member-api`, `"/profile"`: the checkout first asks for an ID document; refuse the order on your server too |
 | `MapURL` | `string` | none; `"/map/pin.js"` of `map-ui`: button "Pin location", the order keeps the place as `address.map` |
 | `Places` | `map[string][2]float64` | none; `{"Phnom Penh": {11.556, 104.928}}`: a pin chooses the nearest province |

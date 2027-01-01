@@ -31,6 +31,7 @@ export const api = async (method, path, body) => {
   if (answer.status === 401) throw new SignIn();
   const out = answer.status === 204 ? null : await answer.json().catch(() => ({}));
   if (!answer.ok) throw Object.assign(new Error(t(out?.error || 'Something went wrong, try again')), { status: answer.status });
+  if (method !== 'GET') document.dispatchEvent(new Event('nz-saved')); // for the bell of notify-api
   return out;
 };
 // Runs a click: the button waits, an error is shown.
