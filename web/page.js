@@ -240,8 +240,8 @@ async function checkout(won, seller) {
     } catch (e) { if (mine !== turn) return; if (full) failed(e); else send.disabled = false; }
   };
   const guest = set.addresses && document.querySelector('[data-user]')?.hidden !== false;
-  const entry = h('div', { hidden: !!here }, h('div', { class: 'pair' }, fields[0], fields[1]), locate && h('div', {}, locate, where), pin, h('div', { class: 'pair' }, fields[6], fields[5]), fields[2],
-    h('details', {}, h('summary', {}, t('Village and commune, if you know them')), h('div', { class: 'pair' }, fields[3], fields[4], fields[7])), set.addresses && !guest && h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'keep', checked: true }), t('Save this address')));
+  const entry = h('div', { hidden: !!here }, h('div', { class: 'pair' }, fields[0], fields[1]), locate && h('div', {}, locate, where), pin, fields[6], fields[2],
+    h('details', {}, h('summary', {}, t('Optional') + ': ' + ['District', 'Commune', 'Village'].map(name => t(name)).join(', ')), h('div', { class: 'pair' }, fields[5], fields[4], fields[3], fields[7])), set.addresses && !guest && h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'keep', checked: true }), t('Save this address')));
   const choose = a => {
     here = a; entry.hidden = !!a; mark(a?.map);
     for (const [name] of parts) {
@@ -269,7 +269,7 @@ async function checkout(won, seller) {
     if (order.payment === 'online') await pay(order); else location.hash = '#/o/' + order.id;
   }) }, h('div', {}, box(t('Address'),
     saved.length > 0 && [...saved, undefined].map(a => h('label', { class: 'check pick' }, h('input', { type: 'radio', name: 'saved', checked: a === here, onchange: () => choose(a) }), a ? h('span', {}, [a.label, a.name].filter(Boolean).join(', '), h('small', {}, [a.phone, a.line, a.district, t(a.province)].filter(Boolean).join(', '))) : h('span', {}, t('Another address')))),
-    entry, h('label', {}, t('Note for the shop'), h('input', { name: 'note', maxlength: 1000 })), extra),
+    entry, h('label', {}, t('Note for the shop') + ' (' + t('Optional') + ')', h('input', { name: 'note', maxlength: 1000 })), extra),
     box(t('Payment'), cash && h('label', { class: 'check pick' }, h('input', { type: 'radio', name: 'payment', value: 'cash', checked: true }), t('Pay when it arrives')),
     online && h('label', { class: 'check pick' }, h('input', { type: 'radio', name: 'payment', value: 'online', checked: !cash }), t('Pay online now')), shop && h('p', { class: 'muted' }, t('You pay to the shop {name}.', { name: shop.name })))),
   h('div', { class: 'sum' }, sum, send));
