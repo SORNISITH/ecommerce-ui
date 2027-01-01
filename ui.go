@@ -98,6 +98,8 @@ type Config struct {
 	Couriers []Courier
 	// Excel: "/api/shop/admin/excel" -> GET gives the products as a file, POST changes them with a file
 	Excel string
+	// ExcelCheck: "/wasm/excelcheck.js" -> a script with check({name, currency}, file), {"rows": 12, "problems": ["A1: wrong price"]}: looks at the file before it is sent
+	ExcelCheck string
 	// StaffPath: "/admin/shop" -> a second address with only the manage pages, asks Rights with ?staff=1
 	StaffPath string
 	// Rights: "/api/rights" -> JSON list of the manage pages of this user: ["orders", "products", {"name": "Visitors", "url": "/admin/visits"}]
@@ -223,7 +225,7 @@ func (m *Module) Mount(router gin.IRouter, host Host) error {
 		"Config": c, "CSS": template.CSS(sheet + c.CSS), "Base": base,
 		"Language": text("Language"), "Search": text("Search"), "Cart": text("Cart"), "Orders": text("Orders"), "Saved": text("Saved"), "Manage": text("Manage"), "Skip": text("Go to the content"), "Home": text("Home"), "Account": text("Account"), "SignIn": text("Sign in"), "SignOut": text("Sign out"),
 		"Settings": map[string]any{
-			"api": c.API, "login": c.LoginURL, "lang": c.Lang, "lang_api": c.LangAPI, "files": c.Files, "addresses": c.Addresses, "me": c.Me, "id_check": c.IDCheck, "id_page": c.IDPage, "places": c.Places, "map_url": c.MapURL, "coupons": c.Coupons, "invoices": c.Invoices, "store": c.Store, "rights": c.Rights, "sellers": c.Sellers, "own_cash": c.OwnCash, "provinces": c.Provinces, "couriers": c.Couriers, "phone": c.Phone, "got": c.Got, "people": c.People, "excel": c.Excel, "extra": c.Extra, "texts": texts,
+			"api": c.API, "login": c.LoginURL, "lang": c.Lang, "lang_api": c.LangAPI, "files": c.Files, "addresses": c.Addresses, "me": c.Me, "id_check": c.IDCheck, "id_page": c.IDPage, "places": c.Places, "map_url": c.MapURL, "coupons": c.Coupons, "invoices": c.Invoices, "store": c.Store, "rights": c.Rights, "sellers": c.Sellers, "own_cash": c.OwnCash, "provinces": c.Provinces, "couriers": c.Couriers, "phone": c.Phone, "got": c.Got, "people": c.People, "excel": c.Excel, "excel_check": c.ExcelCheck, "extra": c.Extra, "texts": texts,
 			"currency": host.Currency, "online": host.Online, "admin": host.Admin, "flow": host.Flow, "conditions": host.Conditions,
 		},
 	}

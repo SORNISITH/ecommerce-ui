@@ -54,6 +54,7 @@ err := ecommerceui.New(ecommerceui.Config{Router: r, API: "/api/shop", LoginURL:
 | `Phone` | `string` | none; `"/api/shop/phone"`: your routes; an order answered with `428` asks for a code: `POST {Phone}/start` `{"phone"}` gives `{"id", "link"}`, `POST {Phone}` `{"id", "code"}` gives `{"phone"}` |
 | `People` | `string` | none; `"/u/"`: link from an order to the public page of the buyer |
 | `Got` | `string` | none; `"/api/shop/got"`: asks the buyer of a cancelled order "Did you still get it?": `GET {Got}/{id}` gives `{"ask": true}`, `POST` saves `{"got": true}` |
+| `ExcelCheck` | `string` | none; `"/wasm/excelcheck.js"`: a script of `wasm-api` with `check({name, currency}, file)`, shows mistakes before the file is sent |
 | `Excel` | `string` | none; `"/api/shop/admin/excel"`: your route, `GET` gives a file with all products, `POST` changes them |
 | `Extra` | `[]string` | none; more fields at the checkout |
 | `Theme` | `string` | `"auto"`, `"light"`, `"dark"` |

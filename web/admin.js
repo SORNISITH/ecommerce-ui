@@ -60,7 +60,10 @@ async function products() {
   await pages.add();
   return () => show(t('Products'), tabs('products'), h('a', { class: 'btn primary', href: '#/admin/p/new' }, t('New product')), set.excel && h('details', { class: 'panel' }, h('summary', { class: 'in' }, t('Change many products with Excel')), h('div', { class: 'in' }, h('p', {}, h('a', { class: 'btn', href: set.excel }, t('Download my products'))), h('p', { class: 'muted' }, t('Change the file and send it back. A row with a known SKU changes that product, a new SKU makes a new one. Write how many came in under "add stock". Nothing is deleted.')),
     h('label', {}, t('Send the file (.xlsx or .csv)'), h('input', { type: 'file', accept: '.xlsx,.csv,.tsv', onchange: run(async e => {
-      const body = new FormData(); body.append('file', e.target.files[0]); e.target.value = '';
+      const file = e.target.files[0], body = new FormData(); body.append('file', file); e.target.value = '';
+      // The server checks it too, so a browser that cannot do it only sends the file.
+      const seen = set.excel_check && await import(set.excel_check).then(m => m.default.check({ name: file.name, currency: set.currency }, file)).catch(() => null);
+      if (seen?.problems.length && !confirm(t('{n} rows in the file. Problems: {bad}', { n: seen.rows, bad: seen.problems.length }) + '\n\n' + seen.problems.slice(0, 10).join('\n') + '\n\n' + t('Send it anyway? Rows with a problem are not saved.'))) return;
       const answer = await fetch(set.excel, { method: 'POST', body, headers: { Accept: 'application/json' } }), out = await answer.json().catch(() => ({}));
       if (!answer.ok) throw new Error(out.error || t('Something went wrong, try again'));
       await go(); say(t('{n} products saved', { n: out.saved }) + (out.problems?.length ? '. ' + out.problems.slice(0, 5).join('. ') : ''), out.problems?.length > 0);

@@ -149,6 +149,8 @@
   "Change many products with Excel": "用 Excel 批量修改商品",
   "Download my products": "下载我的商品",
   "Change the file and send it back. A row with a known SKU changes that product, a new SKU makes a new one. Write how many came in under \"add stock\". Nothing is deleted.": "修改文件后再上传。已有的 SKU 会修改该商品，新的 SKU 会创建新商品。在 \"add stock\" 列填写进货数量。不会删除任何内容。",
+  "{n} rows in the file. Problems: {bad}": "文件中有 {n} 行。问题：{bad}",
+  "Send it anyway? Rows with a problem are not saved.": "仍要发送吗？有问题的行不会保存。",
   "Send the file (.xlsx or .csv)": "上传文件（.xlsx 或 .csv）",
   "{n} products saved": "已保存 {n} 个商品",
   "Old price": "原价",

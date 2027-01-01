@@ -149,6 +149,8 @@
   "Change many products with Excel": "Sửa nhiều sản phẩm bằng Excel",
   "Download my products": "Tải sản phẩm của tôi xuống",
   "Change the file and send it back. A row with a known SKU changes that product, a new SKU makes a new one. Write how many came in under \"add stock\". Nothing is deleted.": "Sửa tệp rồi gửi lại. Dòng có SKU đã biết sẽ sửa sản phẩm đó, SKU mới sẽ tạo sản phẩm mới. Ghi số lượng nhập thêm vào cột \"add stock\". Không có gì bị xóa.",
+  "{n} rows in the file. Problems: {bad}": "Tệp có {n} dòng. Lỗi: {bad}",
+  "Send it anyway? Rows with a problem are not saved.": "Vẫn gửi? Các dòng có lỗi sẽ không được lưu.",
   "Send the file (.xlsx or .csv)": "Gửi tệp (.xlsx hoặc .csv)",
   "{n} products saved": "Đã lưu {n} sản phẩm",
   "Old price": "Giá cũ",
