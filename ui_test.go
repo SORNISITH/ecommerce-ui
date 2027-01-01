@@ -29,7 +29,7 @@ func TestPages(t *testing.T) {
 			t.Error(code, "no", want)
 		}
 	}
-	if strings.Count(page, "</script>") != 3 || strings.Contains(page, "<b>Shop") {
+	if strings.Count(page, "</script>") != 4 || strings.Contains(page, "<b>Shop") {
 		t.Error("a text can leave its place in the page")
 	}
 	for path, want := range map[string]int{"page.js": 200, "bar.js": 200, "admin.js": 200, "page.css": 200, "page.html": 404, "km.json": 404} {

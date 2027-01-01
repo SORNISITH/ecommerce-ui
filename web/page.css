@@ -72,3 +72,5 @@ dialog{width:min(26rem,calc(100vw - 2rem));padding:1.5rem;color:var(--ink);backg
 body:not(:has(>main))>header>*{visibility:hidden}
 @media(min-width:60rem){.me{display:grid;justify-items:end}.me>*{grid-area:1/1}.me>[hidden]{display:flex!important;visibility:hidden}}
 @media(max-width:46rem){.news{margin-right:-.3rem}}
+/* the end of the page stays under the first screen */
+main:has(+footer:not([hidden])){min-height:calc(100vh - 4.5rem)}

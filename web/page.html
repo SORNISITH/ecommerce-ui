@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Config.Title}}</title>
 <style>{{.CSS}}</style>
+<script src="{{.Base}}/bar.js?v={{.BarVersion}}"></script>
+<link rel="expect" href="#all" blocking="render">
 </head>
 <body>
 <a class="skip" href="#main">{{.Skip}}</a>
@@ -28,5 +30,5 @@
 <div id="note" role="status" hidden></div>
 <script type="application/json" id="settings">{{.Settings}}</script>
 <script type="module" src="{{.Base}}/page.js"></script>
-</body>
+<i id="all" hidden></i></body>
 </html>
