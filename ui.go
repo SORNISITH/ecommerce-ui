@@ -10,6 +10,7 @@ package ecommerceui
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"embed"
 	"encoding/json"
 	"errors"
@@ -25,6 +26,12 @@ import (
 
 //go:embed web
 var webFS embed.FS
+
+//go:embed web/bar.js
+var bar []byte
+
+// barVersion [Private]: in the address of bar.js, so browsers keep the file and the bar is complete at once.
+var barVersion = fmt.Sprintf("%x", sha256.Sum256(bar))[:12]
 
 // sheet [Private]: in every page, Firefox shows a page without style while it waits for a file.
 //
@@ -224,7 +231,7 @@ func (m *Module) Mount(router gin.IRouter, host Host) error {
 		staffRights += "?staff=1"
 	}
 	data := map[string]any{
-		"Config": c, "CSS": template.CSS(sheet + c.CSS), "Base": base,
+		"Config": c, "BarVersion": barVersion, "CSS": template.CSS(sheet + c.CSS), "Base": base,
 		"Language": text("Language"), "Search": text("Search"), "Cart": text("Cart"), "Orders": text("Orders"), "Saved": text("Saved"), "Manage": text("Manage"), "Skip": text("Go to the content"), "Home": text("Home"), "Account": text("Account"), "SignIn": text("Sign in"), "SignOut": text("Sign out"),
 		"Settings": map[string]any{
 			"api": c.API, "login": c.LoginURL, "lang": c.Lang, "lang_api": c.LangAPI, "files": c.Files, "addresses": c.Addresses, "me": c.Me, "id_check": c.IDCheck, "id_page": c.IDPage, "places": c.Places, "map_url": c.MapURL, "coupons": c.Coupons, "invoices": c.Invoices, "store": c.Store, "rights": c.Rights, "sellers": c.Sellers, "own_cash": c.OwnCash, "provinces": c.Provinces, "couriers": c.Couriers, "phone": c.Phone, "got": c.Got, "people": c.People, "excel": c.Excel, "excel_check": c.ExcelCheck, "extra": c.Extra, "texts": texts,
@@ -252,11 +259,14 @@ func (m *Module) Mount(router gin.IRouter, host Host) error {
 // serveFile [Route]: GET /shop/:file
 func serveFile(c *gin.Context) {
 	name := c.Param("file")
-	if name != "page.js" && name != "admin.js" && name != "page.css" {
+	if name != "page.js" && name != "admin.js" && name != "bar.js" && name != "page.css" {
 		c.Status(http.StatusNotFound)
 		return
 	}
 	c.Header("Cache-Control", "no-cache")
+	if name == "bar.js" && c.Query("v") == barVersion {
+		c.Header("Cache-Control", "public, max-age=31536000, immutable")
+	}
 	c.FileFromFS("web/"+name, http.FS(webFS))
 }
 

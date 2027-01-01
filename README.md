@@ -94,7 +94,7 @@ ecommerceui.Config{CSS: themeui.Dracula.CSS()}   // only this one
 | Method | Path | Returns |
 | --- | --- | --- |
 | `GET` | `/shop` | page |
-| `GET` | `/shop/page.js` `/shop/admin.js` `/shop/page.css` | files of the page |
+| `GET` | `/shop/page.js` `/shop/bar.js` `/shop/admin.js` `/shop/page.css` | files of the page |
 
 Links inside: `#/` `#/popular` `#/c/:category` `#/s/:search` `#/p/:product` `#/cart` `#/checkout` `#/checkout/:won` `#/orders` `#/o/:order` `#/admin` `#/admin/sales` `#/admin/coupons`.
 

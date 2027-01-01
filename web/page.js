@@ -354,7 +354,7 @@ document.getElementById('search').addEventListener('submit', e => { e.preventDef
 document.querySelector('.skip').addEventListener('click', e => { e.preventDefault(); main.focus(); });
 addEventListener('hashchange', () => { go(); scrollTo(0, 0); });
 go();
-api('GET', '/cart').then(c => { guest = !!c.guest; showCount(c.quantity); showOrders(); for (const el of document.querySelectorAll('[data-user]')) el.hidden = !!c.guest; const enter = document.getElementById('enter'); if (c.guest && enter) enter.hidden = false; }, e => { const enter = document.getElementById('enter'); if (e instanceof SignIn && enter) enter.hidden = false; });
+api('GET', '/cart').then(c => { guest = !!c.guest; showCount(c.quantity); showOrders(); for (const el of document.querySelectorAll('[data-user]')) el.hidden = !!c.guest; const enter = document.getElementById('enter'); if (enter) enter.hidden = !c.guest; }, e => { const enter = document.getElementById('enter'); if (e instanceof SignIn && enter) enter.hidden = false; });
 if (set.admin) mayManage().then(pages => { const link = document.getElementById('manage'); link.hidden = !pages.length; link.href = pages[0]?.url || '#/admin'; }, () => {});
 // A menu closes with a click beside it, a choice, or Escape.
 for (const menu of document.querySelectorAll('.mine details')) {
