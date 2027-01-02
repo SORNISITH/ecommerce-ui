@@ -50,7 +50,7 @@ export const show = (title, ...children) => {
 // blank: an image icon, for an option without a picture.
 export const blank = () => h('span', { class: 'pic blank', 'aria-hidden': 'true' });
 export const picture = (url, name, width = 400) => {
-  if (!url) return h('span', { class: 'pic', 'aria-hidden': 'true' }, [...(name || '?')][0].toUpperCase());
+  if (!url) return '';
   const small = set.files && url.startsWith(set.files + '/') ? `${url}?w=${width}` : url;
   return h('img', { class: 'pic', src: small, alt: name, loading: 'lazy' });
 };
