@@ -78,6 +78,7 @@ type Config struct {
 	// IDCheck: "/api/members/check" of member-api -> the checkout first asks for an ID document; your server must refuse the order too
 	IDCheck string
 	// BellURL: "/api/notify/bell.js" of notify-api -> the bell with the news of a signed-in person
+	Bottom  template.HTML // bottom, err := storefrontui.Bottom(config): the bar at the bottom of a phone, not on the staff pages
 	BellURL string
 	// IDPage: "/profile" -> where the user sends it, gets ?back=/shop
 	IDPage string

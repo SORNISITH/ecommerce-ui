@@ -30,5 +30,5 @@
 <div id="note" role="status" hidden></div>
 <script type="application/json" id="settings">{{.Settings}}</script>
 <script type="module" src="{{.Base}}/page.js"></script>
-<i id="all" hidden></i></body>
+<i id="all" hidden></i>{{if not .Staff}}{{.Config.Bottom}}{{end}}</body>
 </html>

@@ -67,7 +67,7 @@ document.addEventListener('click', event => {
   const lang = event.target.closest?.('[data-lang]')?.dataset.lang;
   if (lang) fetch(set.lang_api, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lang }) }).then(() => location.reload());
 });
-const showCount = n => { count.textContent = n; count.hidden = !n; try { localStorage.nzCart = guest ? 'g' + n : n; } catch { /* no storage */ } };
+const showCount = n => { count.textContent = n; count.hidden = !n; try { localStorage.nzCart = guest ? 'g' + n : n; } catch { /* no storage */ } globalThis.nzOrders?.(); };
 // showOrders: how many orders are on the way; kept for the pages of storefront-ui.
 const showOrders = () => api('GET', '/orders?limit=50').then(({ items }) => {
   const n = items.filter(o => !['delivered', 'returned', 'cancelled'].includes(o.status)).length;
