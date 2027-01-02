@@ -66,11 +66,11 @@ dialog{width:min(26rem,calc(100vw - 2rem));padding:1.5rem;color:var(--ink);backg
 @media(max-width:22rem){#orders{display:none!important}}
 .check-of td:last-child .row{margin-top:.5rem}
 @media(max-width:46rem){table:has(.check-of) thead{display:none}.check-of{display:block;padding:.6rem;border-bottom:1px solid var(--line)}.check-of td{display:block;border:0;padding:.2rem 0;text-align:left}.check-of input{width:100%}}
-/* a computer: logo, search and menu share the width of the page; on a wide screen language and bell stay at the edge of the screen */
-@media(min-width:60rem){header{padding-inline:max(1rem,50% - 45rem)}#search{max-width:40rem;margin-inline:auto}.mine{margin-left:0}}
+/* a computer: logo, search and menu fill the width of the page, the search takes the free space; on a wide screen language and bell stay at the edge of the screen */
+@media(min-width:60rem){header{padding-inline:max(1rem,50% - 45rem)}.mine{margin-left:0}}
 @media(min-width:112rem){.mine .lang{position:absolute;right:1rem;transform:none}.mine .lang:has(~.news:not([hidden])){right:4.15rem}.mine .news{position:absolute;right:.5rem;left:auto;margin:0}}
 /* the bar on the left or right side, see layout-ui */
-@media(min-width:60rem){@container bar (max-width:30rem){#search{flex:none;min-width:0;max-width:none;margin:0}header nav{flex-direction:column;align-items:stretch}.mine{display:contents}.mine .lang{position:relative;right:auto;transform:none}.mine .news{position:relative;right:auto;left:0}.mine .menu{right:auto;left:0}}}
+@media(min-width:60rem){@container bar (max-width:30rem){#search{flex:none;min-width:0}header nav{flex-direction:column;align-items:stretch}.mine{display:contents}.mine .lang{position:relative;right:auto;transform:none}.mine .news{position:relative;right:auto;left:0}.mine .menu{right:auto;left:0}}}
 /* nothing moves while the page loads: the bar shows when it is complete, "Sign in" and "Account" share one place */
 body:not(:has(>main))>header>*{visibility:hidden}
 @media(min-width:60rem){.me{display:grid;justify-items:end}.me>*{grid-area:1/1}.me>[hidden]{display:flex!important;visibility:hidden}}
