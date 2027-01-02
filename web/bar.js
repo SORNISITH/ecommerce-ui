@@ -5,4 +5,6 @@ try {
   if (n > 0) { count.textContent = n; count.hidden = false; }
   const open = all ? (localStorage.nzOrders || '0').split(' ')[0] : 0;
   if (open > 0) { document.getElementById('open').textContent = open; document.getElementById('orders').hidden = false; }
+  const news = localStorage.nzNews;
+  for (const e of document.querySelectorAll('[data-news]')) if (news > 0) { e.textContent = news > 49 ? '50+' : news; e.hidden = false; }
 } catch { /* no storage */ }
