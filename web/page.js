@@ -128,17 +128,18 @@ async function product(slug) {
     variant = v; price.replaceChildren(...cost(v.price_cents, v.was_cents).flat(9).filter(Boolean)); buy.disabled = v.stock < 1; quantity.max = Math.max(1, Math.min(v.stock, 999));
     state.textContent = [v.stock < 1 ? t('Sold out') : v.stock < 6 ? t('Only {n} left', { n: v.stock }) : t('In stock'), t(v.condition), v.sku].join(', ');
   };
-  const big = h('div', {}, picture(p.images[0], p.name, 800));
-  const thumbs = p.images.length > 1 && h('div', { class: 'thumbs' }, p.images.map((url, i) => h('button', { type: 'button', 'aria-pressed': String(!i), 'aria-label': t('Picture {n}', { n: i + 1 }), onclick: e => {
-    for (const b of e.currentTarget.parentNode.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));
+  const first = variant.image || p.images[0], big = h('div', {}, picture(first, p.name, 800));
+  const thumbs = p.images.length > 1 && h('div', { class: 'thumbs' }, p.images.map((url, i) => h('button', { type: 'button', 'aria-pressed': String(url === first), 'aria-label': t('Picture {n}', { n: i + 1 }), onclick: () => look(url) }, picture(url, '', 200))));
+  const look = url => {
+    if (thumbs) [...thumbs.children].forEach((b, i) => b.setAttribute('aria-pressed', String(p.images[i] === url)));
     big.replaceChildren(picture(url, p.name, 800));
-  } }, picture(url, '', 200))));
+  };
   choose(variant);
   return () => { show(p.name, h('p', { class: 'crumbs' }, h('a', { href: '#/' }, t('Products')), kind && [' / ', h('a', { href: to(kind) }, kind.name)]), h('div', { class: 'product' }, h('div', { class: 'look' }, big, thumbs), h('div', {}, h('form', { onsubmit: run(async () => {
     showCount((await api('POST', '/cart', { variant_id: variant.id, quantity: Number(quantity.value) })).quantity);
     say(t('Added to the cart'));
   }) }, p.brand && h('p', { class: 'brand' }, p.brand), price,
-  p.variants.length > 1 && h('fieldset', { class: 'options', 'aria-label': t('Options') }, p.variants.map(v => h('label', {}, h('input', { type: 'radio', name: 'variant', checked: v === variant, disabled: v.stock < 1, onchange: () => choose(v) }), v.name || v.sku))),
+  p.variants.length > 1 && h('fieldset', { class: 'options', 'aria-label': t('Options') }, p.variants.map(v => h('label', {}, h('input', { type: 'radio', name: 'variant', checked: v === variant, disabled: v.stock < 1, onchange: () => { choose(v); if (v.image) look(v.image); } }), v.image && picture(v.image, '', 200), v.name || v.sku))),
   state, h('div', { class: 'row buy' }, quantity, buy)), p.description && box(t('Description'), h('p', { class: 'text' }, p.description)),
   Object.keys(p.data).length > 0 && h('table', {}, h('tbody', {}, Object.entries(p.data).map(([k, v]) => h('tr', {}, h('th', {}, t(k)), h('td', {}, String(v))))))
   ))); price.before(main.querySelector('h1')); };
@@ -361,3 +362,20 @@ for (const menu of document.querySelectorAll('.mine details')) {
   document.addEventListener('click', e => { if (e.target.closest('summary')?.parentNode !== menu) menu.open = false; });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.firstElementChild.focus(); } });
 }
+
+// Every upload field takes files that are dropped on it; a file next to it does not open and close the page.
+const fits = (field, file) => !field.accept || field.accept.split(',').some(a => a.trim().startsWith('.') ? file.name.toLowerCase().endsWith(a.trim()) : new RegExp('^' + a.trim().replace('*', '.*') + '$').test(file.type));
+for (const kind of ['dragover', 'dragleave', 'drop']) document.addEventListener(kind, e => {
+  if (!e.dataTransfer?.types.includes('Files') || !document.querySelector('[type=file]')) return;
+  e.preventDefault();
+  const from = e.target.closest ? e.target : e.target.parentElement;
+  const place = from?.closest(':is(label,.cover,.face,.pic):has([type=file]:not(:disabled))'), field = place?.querySelector('[type=file]');
+  if (!field || field.closest('[hidden]')) return;
+  place.classList.toggle('over', kind === 'dragover');
+  const files = kind === 'drop' ? [...e.dataTransfer.files].filter(file => fits(field, file)).slice(0, field.multiple ? 99 : 1) : [];
+  if (!files.length) return;
+  const all = new DataTransfer();
+  for (const file of files) all.items.add(file);
+  field.files = all.files;
+  field.dispatchEvent(new Event('change', { bubbles: true }));
+});

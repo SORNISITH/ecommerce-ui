@@ -35,7 +35,7 @@
   "Hide it in the shop": "Ẩn khỏi cửa hàng",
   "History": "Lịch sử",
   "How many come in? Use -3 to take 3 away.": "Nhập thêm bao nhiêu? Dùng -3 để bớt 3.",
-  "Images, one link on each line": "Hình ảnh, mỗi dòng một liên kết",
+
   "In stock": "Còn hàng",
   "Inside": "Nằm trong",
   "Look at the products": "Xem sản phẩm",
@@ -82,7 +82,7 @@
   "The cart is empty.": "Giỏ hàng trống.",
   "Total": "Tổng cộng",
   "Tracking number": "Mã vận đơn",
-  "Upload images": "Tải hình ảnh lên",
+
   "Date": "Ngày",
   "Phone": "Điện thoại",
   "House, street, or a place near it": "Số nhà, đường, hoặc nơi ở gần",
@@ -208,5 +208,22 @@
   "Only our staff sees the pictures. They are encrypted, and deleted after we have looked at them.": "Chỉ nhân viên của chúng tôi xem ảnh. Ảnh được mã hóa và bị xóa sau khi chúng tôi xem xong.",
   "Send my ID card": "Gửi thẻ căn cước",
   "Pin location": "Ghim vị trí",
-  "Optional": "Không bắt buộc"
+  "Optional": "Không bắt buộc",
+  "Main picture": "Ảnh chính",
+  "Move to the front": "Chuyển lên trước",
+  "Move to the back": "Chuyển ra sau",
+  "20 pictures at most": "Tối đa 20 ảnh",
+  "Drop pictures here, or press to choose": "Thả ảnh vào đây hoặc bấm để chọn",
+  "You can choose many at one time": "Bạn có thể chọn nhiều ảnh cùng lúc",
+  "This link does not open a picture. Use the address of the picture, not of the page.": "Liên kết này không mở ra ảnh. Hãy dùng địa chỉ của ảnh, không phải của trang.",
+  "Link of one picture": "Liên kết của một ảnh",
+  "Add": "Thêm",
+  "Close": "Đóng",
+  "Picture of this option": "Ảnh của lựa chọn này",
+  "No picture": "Không có ảnh",
+  "Now write the name of each option, for example Red": "Giờ hãy ghi tên từng lựa chọn, ví dụ Đỏ",
+  "One option for each picture": "Mỗi ảnh một lựa chọn",
+  "Pictures": "Ảnh",
+  "Add image link": "Thêm liên kết ảnh",
+  "The same shirt in 5 colors is one product with 5 options. Give each color its own picture, buyers see it when they pick the color.": "Cùng một chiếc áo có 5 màu là một sản phẩm với 5 lựa chọn. Hãy đặt ảnh riêng cho từng màu, người mua sẽ thấy ảnh khi chọn màu đó."
 }

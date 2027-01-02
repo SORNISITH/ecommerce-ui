@@ -74,39 +74,100 @@ async function product(id) {
   const [p, categories] = await Promise.all([fresh ? { name: '', brand: '', description: '', images: [], data: {}, category_id: '', variants: [{ name: '', sku: '', stock: 0, price_cents: 0, was_cents: 0 }] } : api('GET', '/admin/products/' + encodeURIComponent(id)), api('GET', '/categories')]);
   const input = (name, value, more = {}) => h('input', { 'data-name': name, value: String(value), ...more });
   const rows = h('tbody');
-  const addRow = v => {
+  let shots = p.images.map(url => ({ url }));
+  const addRow = (v, shot = null) => {
     const stock = v.id ? h('div', { class: 'row' }, h('b', {}, v.stock), h('button', { type: 'button', onclick: run(async () => {
       const add = Number(prompt(t('How many come in? Use -3 to take 3 away.')));
       if (add) { await api('POST', `/admin/variants/${v.id}/stock`, { add }); v.stock += add; stock.firstChild.textContent = v.stock; }
     }) }, '±')) : input('stock', v.stock, { type: 'number', min: 0, required: true, 'aria-label': t('Stock') });
-    const row = h('tr', { 'data-id': v.id || '' }, h('td', {}, input('name', v.name, { 'aria-label': t('Option'), placeholder: t('Red, L') })), h('td', {}, input('sku', v.sku, { 'aria-label': 'SKU' })),
+    const own = h('button', { type: 'button', class: 'own', 'aria-label': t('Picture of this option'), onclick: () => pick(row) });
+    const row = h('tr', { 'data-id': v.id || '' }, h('td', {}, own), h('td', {}, input('name', v.name, { 'aria-label': t('Option'), placeholder: t('Red, L'), maxlength: '200' })), h('td', {}, input('sku', v.sku, { 'aria-label': 'SKU' })),
       h('td', {}, h('select', { 'data-name': 'condition', 'aria-label': t('Condition') }, (set.conditions || ['new']).map(c => h('option', { value: c, selected: c === v.condition }, t(c))))),
       h('td', {}, input('price', shown(v.price_cents), { type: 'number', min: 0, step: whole ? 1 : 0.01, required: true, 'aria-label': t('Price') })), h('td', {}, input('was', v.was_cents ? shown(v.was_cents) : '', { type: 'number', min: 0, step: whole ? 1 : 0.01, 'aria-label': t('Old price') })), h('td', {}, stock),
-      h('td', {}, h('button', { type: 'button', 'aria-label': t('Remove'), onclick: () => { if (rows.children.length > 1) row.remove(); } }, '✕')));
-    row.hiddenVariant = v.hidden;
+      h('td', {}, h('button', { type: 'button', 'aria-label': t('Remove'), onclick: () => { if (rows.children.length > 1) { row.remove(); paint(); } } }, '✕')));
+    row.hiddenVariant = v.hidden; row.shot = shot;
+    row.draw = () => { if (!shots.includes(row.shot)) row.shot = null; own.hidden = !shots.length; own.replaceChildren(row.shot ? face(row.shot) : '+'); };
     rows.append(row);
   };
-  p.variants.forEach(addRow);
-  const images = h('textarea', { name: 'images' }, p.images.join('\n'));
-  const upload = set.files && h('input', { type: 'file', accept: 'image/*', multiple: true, onchange: run(async e => {
-    for (const file of e.target.files) {
-      const form = new FormData(); form.append('file', file);
-      const answer = await fetch(set.files + '?public=1', { method: 'POST', body: form, headers: { Accept: 'application/json' } }), out = await answer.json().catch(() => ({}));
-      if (!answer.ok) throw new Error(out.error || t('Something went wrong, try again'));
-      images.value = (images.value.trim() + '\n' + out.url).trim();
+  // shots: the pictures in their order, the first one is the main picture; a file shows at once and uploads behind it.
+  let queue = Promise.resolve(), lost = '', held = null;
+  const face = s => s.local ? h('img', { class: 'pic', src: s.local, alt: '' }) : picture(s.url, '', 200);
+  const grid = h('ul', { class: 'shots' }), links = h('div');
+  const move = (s, to) => { shots.splice(shots.indexOf(s), 1); shots.splice(to, 0, s); paint(); };
+  const paint = () => {
+    grid.replaceChildren(...shots.map((s, i) => {
+      const step = (by, text, label) => h('button', { type: 'button', 'data-by': String(by), 'aria-label': t(label), disabled: !shots[i + by], onclick: () => { move(s, i + by); grid.children[i + by].querySelector(`[data-by="${by}"]`).focus(); } }, text);
+      return h('li', { draggable: true, 'aria-busy': String(!s.url), ondragstart: e => { held = s; e.dataTransfer.setData('text/plain', ''); }, ondragend: () => { held = null; },
+        ondragover: e => { if (held) e.preventDefault(); }, ondrop: e => { if (held) { e.preventDefault(); move(held, i); } } },
+      face(s), !i && h('b', {}, t('Main picture')), h('div', {}, step(-1, '‹', 'Move to the front'), step(1, '›', 'Move to the back'), h('button', { type: 'button', 'aria-label': t('Remove'), onclick: () => { shots.splice(i, 1); paint(); } }, '✕')));
+    }));
+    for (const row of rows.children) { row.draw(); row.querySelector('[data-name=name]').required = rows.children.length > 1; }
+    each.hidden = shots.length < 2;
+  };
+  const room = () => { if (shots.length >= 20) throw new Error(t('20 pictures at most')); };
+  const send = async (s, file) => {
+    try {
+      const body = new FormData(); body.append('file', file);
+      const answer = await fetch(set.files + '?public=1', { method: 'POST', body, headers: { Accept: 'application/json' } }), out = await answer.json().catch(() => ({}));
+      if (!answer.ok) throw new Error(t(out.error || 'Something went wrong, try again'));
+      s.url = out.url;
+    } catch (error) { lost = file.name + ': ' + error.message; shots = shots.filter(one => one !== s); say(lost, true); }
+    paint();
+  };
+  const drop = set.files && h('label', { class: 'drop' }, t('Drop pictures here, or press to choose'), h('small', {}, t('You can choose many at one time')), h('input', { type: 'file', accept: 'image/*', multiple: true, onchange: run(async e => {
+    const files = [...e.target.files]; e.target.value = '';
+    for (const file of files) { room(); const s = { local: URL.createObjectURL(file) }; shots.push(s); queue = queue.then(() => send(s, file)); paint(); }
+  }) }));
+  // addLink: a line for one link, its picture shows when the link is right.
+  const take = async field => {
+    const url = field.value.trim();
+    if (!url) return;
+    room();
+    await new Promise((done, wrong) => Object.assign(new Image(), { onload: done, onerror: () => wrong(new Error(t('This link does not open a picture. Use the address of the picture, not of the page.'))), src: url }));
+    if (!shots.some(s => s.url === url)) shots.push({ url });
+    field.value = ''; paint(); field.focus();
+  };
+  const addLink = () => {
+    const field = h('input', { inputmode: 'url', maxlength: '1000', placeholder: 'https://example.com/shirt.jpg', 'aria-label': t('Link of one picture'), onkeydown: e => { if (e.key === 'Enter') run(() => take(field))(e); } });
+    const line = h('div', { class: 'link' }, field, h('button', { type: 'button', onclick: run(() => take(field)) }, t('Add')), h('button', { type: 'button', 'aria-label': t('Remove'), onclick: () => line.remove() }, '✕'));
+    links.append(line); field.focus();
+  };
+  // pick: chooses the picture of one option.
+  const pick = row => {
+    const use = s => { row.shot = s; row.draw(); box.close(); };
+    const box = h('dialog', { onclose: () => box.remove() }, h('h2', {}, t('Picture of this option')), h('div', { class: 'shots' }, shots.map((s, i) => h('button', { type: 'button', 'aria-label': t('Picture {n}', { n: i + 1 }), 'aria-pressed': String(s === row.shot), onclick: () => use(s) }, face(s)))),
+      h('div', { class: 'row end' }, h('button', { type: 'button', onclick: () => use(null) }, t('No picture')), h('button', { type: 'button', onclick: () => box.close() }, t('Close'))));
+    document.body.append(box); box.showModal();
+  };
+  const get = (row, name) => row.querySelector(`[data-name=${name}]`)?.value ?? '';
+  // each: one option for every picture, with the price of the first option.
+  const each = h('button', { type: 'button', onclick: () => {
+    const first = rows.children[0], price = { price_cents: cents(get(first, 'price')), was_cents: cents(get(first, 'was')), condition: get(first, 'condition') };
+    for (const s of shots) {
+      if ([...rows.children].some(row => row.shot === s)) continue;
+      const free = [...rows.children].find(row => !row.shot);
+      if (free) free.shot = s; else addRow({ name: '', sku: '', stock: 0, ...price }, s);
     }
-    e.target.value = '';
-  }) });
+    paint();
+    [...rows.querySelectorAll('[data-name=name]')].find(field => !field.value)?.focus();
+    say(t('Now write the name of each option, for example Red'));
+  } }, t('One option for each picture'));
+  p.variants.forEach(v => addRow(v, shots.find(s => s.url === v.image)));
+  paint();
   const form = h('form', { onsubmit: run(async () => {
-    const f = form.elements, get = (row, name) => row.querySelector(`[data-name=${name}]`)?.value ?? '';
-    const saved = await api(fresh ? 'POST' : 'PUT', '/admin/products' + (fresh ? '' : '/' + p.id), { ...p, name: f.name.value, brand: f.brand.value, description: f.description.value, category_id: f.category.value, hidden: f.hide.checked, images: images.value.split('\n').map(s => s.trim()).filter(Boolean),
-      variants: [...rows.children].map(row => ({ id: row.dataset.id, hidden: row.hiddenVariant, name: get(row, 'name'), sku: get(row, 'sku'), condition: get(row, 'condition'), price_cents: cents(get(row, 'price')), was_cents: cents(get(row, 'was')), stock: Number(get(row, 'stock')) })) });
+    const f = form.elements;
+    lost = '';
+    for (const field of links.querySelectorAll('input')) await take(field);
+    await queue;
+    if (lost) throw new Error(lost);
+    const saved = await api(fresh ? 'POST' : 'PUT', '/admin/products' + (fresh ? '' : '/' + p.id), { ...p, name: f.name.value, brand: f.brand.value, description: f.description.value, category_id: f.category.value, hidden: f.hide.checked, images: shots.map(s => s.url),
+      variants: [...rows.children].map(row => ({ id: row.dataset.id, hidden: row.hiddenVariant, image: row.shot?.url || '', name: get(row, 'name'), sku: get(row, 'sku'), condition: get(row, 'condition'), price_cents: cents(get(row, 'price')), was_cents: cents(get(row, 'was')), stock: Number(get(row, 'stock')) })) });
     say(t('Saved'));
     if (fresh) location.hash = '#/admin/p/' + saved.id; else go();
   }) }, box(t('Product'), h('label', {}, t('Name'), h('input', { name: 'name', value: p.name, required: true, maxlength: 200 })),
   h('div', { class: 'pair' }, h('label', {}, t('Brand'), h('input', { name: 'brand', value: p.brand, maxlength: 200 })), h('label', {}, t('Category'), h('select', { name: 'category' }, h('option', { value: '' }, '–'), categories.map(c => h('option', { value: c.id, selected: c.id === p.category_id }, c.name))))),
-  h('label', {}, t('Description'), h('textarea', { name: 'description' }, p.description)), h('label', {}, t('Images, one link on each line'), images), upload && h('label', {}, t('Upload images'), upload)),
-  box(t('Options'), table(['Option', 'SKU', 'Condition', 'Price', 'Old price', 'Stock', ''], rows), h('p', {}, h('button', { type: 'button', onclick: () => addRow({ name: '', sku: '', stock: 0, price_cents: 0, was_cents: 0 }) }, t('Add an option')))),
+  h('label', {}, t('Description'), h('textarea', { name: 'description' }, p.description)), h('b', {}, t('Pictures')), drop, grid, links, h('button', { type: 'button', onclick: addLink }, '+ ' + t('Add image link'))),
+  box(t('Options'), h('p', { class: 'muted' }, t('The same shirt in 5 colors is one product with 5 options. Give each color its own picture, buyers see it when they pick the color.')), table(['', 'Option', 'SKU', 'Condition', 'Price', 'Old price', 'Stock', ''], rows), h('p', {}, h('button', { type: 'button', onclick: () => { addRow({ name: '', sku: '', stock: 0, price_cents: 0, was_cents: 0 }); paint(); } }, t('Add an option')), ' ', each)),
   h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'hide', checked: !!p.hidden }), t('Hide it in the shop')),
   h('div', { class: 'row end' }, h('button', { class: 'primary' }, t('Save')), !fresh && h('button', { class: 'bad', type: 'button', onclick: run(async () => { if (confirm(t('Delete this product?'))) { await api('DELETE', '/admin/products/' + p.id); location.hash = '#/admin/products'; } }) }, t('Delete'))));
   return () => show(fresh ? t('New product') : p.name, tabs('products'), checkText(p) && h('div', { class: 'panel in' }, checkNote(p)), form);
