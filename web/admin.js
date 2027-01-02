@@ -1,4 +1,4 @@
-import { set, t, h, money, date, say, api, run, show, box, tip, picture, more, state, details, go, forgetCategories, mayManage, shopOf, shopLink } from './page.js';
+import { blank, set, t, h, money, date, say, api, run, show, box, tip, picture, more, state, details, go, forgetCategories, mayManage, shopOf, shopLink } from './page.js';
 
 let pages = [];
 const tabs = now => !set.staff && h('nav', { class: 'tabs' }, [['', 'Orders'], ['sales', 'Sales'], ['products', 'Products'], ['checks', 'Product checks'], ['categories', 'Categories'], ['coupons', 'Coupons']].filter(([path]) => pages.includes(path || 'orders')).map(([path, name]) => h('a', { href: '#/admin/' + path, 'aria-current': path === now ? 'page' : null }, t(name))), pages.filter(page => page.url).map(page => h('a', { href: page.url }, t(page.name))));
@@ -73,7 +73,7 @@ async function product(id) {
   const fresh = id === 'new';
   const [p, categories] = await Promise.all([fresh ? { name: '', brand: '', description: '', images: [], data: {}, category_id: '', variants: [{ name: '', sku: '', stock: 0, price_cents: 0, was_cents: 0 }] } : api('GET', '/admin/products/' + encodeURIComponent(id)), api('GET', '/categories')]);
   const input = (name, value, more = {}) => h('input', { 'data-name': name, value: String(value), ...more });
-  const rows = h('tbody');
+  const rows = h('tbody', { class: 'opts' });
   let shots = p.images.map(url => ({ url }));
   const addRow = (v, shot = null) => {
     const stock = v.id ? h('div', { class: 'row' }, h('b', {}, v.stock), h('button', { type: 'button', onclick: run(async () => {
@@ -81,12 +81,12 @@ async function product(id) {
       if (add) { await api('POST', `/admin/variants/${v.id}/stock`, { add }); v.stock += add; stock.firstChild.textContent = v.stock; }
     }) }, '±')) : input('stock', v.stock, { type: 'number', min: 0, required: true, 'aria-label': t('Stock') });
     const own = h('button', { type: 'button', class: 'own', 'aria-label': t('Picture of this option'), onclick: () => pick(row) });
-    const row = h('tr', { 'data-id': v.id || '' }, h('td', {}, own), h('td', {}, input('name', v.name, { 'aria-label': t('Option'), placeholder: t('Red, L'), maxlength: '200' })), h('td', {}, input('sku', v.sku, { 'aria-label': 'SKU' })),
-      h('td', {}, h('select', { 'data-name': 'condition', 'aria-label': t('Condition') }, (set.conditions || ['new']).map(c => h('option', { value: c, selected: c === v.condition }, t(c))))),
-      h('td', {}, input('price', shown(v.price_cents), { type: 'number', min: 0, step: whole ? 1 : 0.01, required: true, 'aria-label': t('Price') })), h('td', {}, input('was', v.was_cents ? shown(v.was_cents) : '', { type: 'number', min: 0, step: whole ? 1 : 0.01, 'aria-label': t('Old price') })), h('td', {}, stock),
+    const row = h('tr', { 'data-id': v.id || '' }, h('td', {}, own), h('td', { 'data-label': t('Option') }, input('name', v.name, { 'aria-label': t('Option'), placeholder: t('Red, L'), maxlength: '200' })), h('td', { 'data-label': 'SKU' }, input('sku', v.sku, { 'aria-label': 'SKU' })),
+      h('td', { 'data-label': t('Condition') }, h('select', { 'data-name': 'condition', 'aria-label': t('Condition') }, (set.conditions || ['new']).map(c => h('option', { value: c, selected: c === v.condition }, t(c))))),
+      h('td', { 'data-label': t('Price') }, input('price', shown(v.price_cents), { type: 'number', min: 0, step: whole ? 1 : 0.01, required: true, 'aria-label': t('Price') })), h('td', { 'data-label': t('Old price') }, input('was', v.was_cents ? shown(v.was_cents) : '', { type: 'number', min: 0, step: whole ? 1 : 0.01, 'aria-label': t('Old price') })), h('td', { 'data-label': t('Stock') }, stock),
       h('td', {}, h('button', { type: 'button', 'aria-label': t('Remove'), onclick: () => { if (rows.children.length > 1) { row.remove(); paint(); } } }, '✕')));
     row.hiddenVariant = v.hidden; row.shot = shot;
-    row.draw = () => { if (!shots.includes(row.shot)) row.shot = null; own.hidden = !shots.length; own.replaceChildren(row.shot ? face(row.shot) : '+'); };
+    row.draw = () => { if (!shots.includes(row.shot)) row.shot = null; own.hidden = !shots.length && !set.files; own.replaceChildren(row.shot ? face(row.shot) : blank()); };
     rows.append(row);
   };
   // shots: the pictures in their order, the first one is the main picture; a file shows at once and uploads behind it.
@@ -114,10 +114,12 @@ async function product(id) {
     } catch (error) { lost = file.name + ': ' + error.message; shots = shots.filter(one => one !== s); say(lost, true); }
     paint();
   };
-  const drop = set.files && h('label', { class: 'drop' }, t('Drop pictures here, or press to choose'), h('input', { type: 'file', accept: 'image/*', multiple: true, onchange: run(async e => {
+  // upload: a field for new pictures; added gets the first one.
+  const upload = added => set.files && h('label', { class: 'drop' }, t('Drop pictures here, or press to choose'), h('input', { type: 'file', accept: 'image/*', multiple: true, onchange: run(async e => {
     const files = [...e.target.files]; e.target.value = '';
-    for (const file of files) { room(); const s = { local: URL.createObjectURL(file) }; shots.push(s); queue = queue.then(() => send(s, file)); paint(); }
+    for (const [i, file] of files.entries()) { room(); const s = { local: URL.createObjectURL(file) }; shots.push(s); queue = queue.then(() => send(s, file)); if (!i) added?.(s); paint(); }
   }) }));
+  const drop = upload();
   // addLink: a line for one link, its picture shows when the link is right.
   const take = async field => {
     const url = field.value.trim();
@@ -135,8 +137,8 @@ async function product(id) {
   // pick: chooses the picture of one option.
   const pick = row => {
     const use = s => { row.shot = s; row.draw(); box.close(); };
-    const box = h('dialog', { onclose: () => box.remove() }, h('h2', {}, t('Picture of this option')), h('div', { class: 'shots' }, shots.map((s, i) => h('button', { type: 'button', 'aria-label': t('Picture {n}', { n: i + 1 }), 'aria-pressed': String(s === row.shot), onclick: () => use(s) }, face(s)))),
-      h('div', { class: 'row end' }, h('button', { type: 'button', onclick: () => use(null) }, t('No picture')), h('button', { type: 'button', onclick: () => box.close() }, t('Close'))));
+    const box = h('dialog', { onclose: () => box.remove() }, h('h2', {}, t('Picture of this option')), h('div', { class: 'shots' }, shots.map((s, i) => h('button', { type: 'button', 'aria-label': t('Picture {n}', { n: i + 1 }), 'aria-pressed': String(s === row.shot), onclick: () => use(s) }, face(s)))), upload(use),
+      h('div', { class: 'row end' }, row.shot && h('button', { type: 'button', onclick: () => use(null) }, t('No picture')), h('button', { type: 'button', onclick: () => box.close() }, t('Close'))));
     document.body.append(box); box.showModal();
   };
   const get = (row, name) => row.querySelector(`[data-name=${name}]`)?.value ?? '';

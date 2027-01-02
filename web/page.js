@@ -47,6 +47,8 @@ export const show = (title, ...children) => {
   main.replaceChildren(h('h1', {}, title), ...children.flat(9).filter(Boolean));
   document.title = title;
 };
+// blank: an image icon, for an option without a picture.
+export const blank = () => h('span', { class: 'pic blank', 'aria-hidden': 'true' });
 export const picture = (url, name, width = 400) => {
   if (!url) return h('span', { class: 'pic', 'aria-hidden': 'true' }, [...(name || '?')][0].toUpperCase());
   const small = set.files && url.startsWith(set.files + '/') ? `${url}?w=${width}` : url;
@@ -145,7 +147,7 @@ async function product(slug) {
     showCount((await api('POST', '/cart', { variant_id: variant.id, quantity: Number(quantity.value) })).quantity);
     say(t('Added to the cart'));
   }) }, p.brand && h('p', { class: 'brand' }, p.brand), price,
-  p.variants.length > 1 && h('fieldset', { class: 'options', 'aria-label': t('Options') }, p.variants.map(v => h('label', {}, h('input', { type: 'radio', name: 'variant', checked: v === variant, disabled: v.stock < 1, onchange: () => { choose(v); if (v.image) look(v.image); } }), v.image && picture(v.image, '', 200), v.name || v.sku))),
+  p.variants.length > 1 && h('fieldset', { class: 'options', 'aria-label': t('Options') }, p.variants.map(v => h('label', {}, h('input', { type: 'radio', name: 'variant', checked: v === variant, disabled: v.stock < 1, onchange: () => { choose(v); look(v.image || p.images[0]); } }), v.image ? picture(v.image, '', 200) : p.variants.some(one => one.image) && blank(), v.name || v.sku))),
   state, h('div', { class: 'row buy' }, quantity, buy)), p.description && box(t('Description'), h('p', { class: 'text' }, p.description)),
   Object.keys(p.data).length > 0 && h('table', {}, h('tbody', {}, Object.entries(p.data).map(([k, v]) => h('tr', {}, h('th', {}, t(k)), h('td', {}, String(v))))))
   ))); price.before(main.querySelector('h1')); };
@@ -340,14 +342,30 @@ async function order(id) {
     o.pay_ref !== 'claimed' && h('button', { class: 'bad', type: 'button', onclick: run(async () => { if (confirm(t('Cancel this order?'))) { await api('POST', `/orders/${o.id}/cancel`); showOrders(); go(); } }) }, t('Cancel the order'))), shop && box(t('Shop'), h('p', {}, shopLink(shop), o.status === 'delivered' && set.store && [', ', h('a', { href: link('s', shop.slug) + '#reviews' }, t('Rate this shop'))], shop.phone && [', ', h('a', { href: 'tel:' + shop.phone }, shop.phone)]), h('p', { class: 'muted' }, t('Questions, returns and money back: ask the shop.')))]));
 }
 
+// view: loads a view, returns the function that shows it.
+const view = (page, rest) => ({ '': () => shelf({}), popular: () => shelf({ popular: true }), c: () => shelf({ category: rest[0] }), s: () => shelf({ q: rest[0] }), p: () => product(rest[0]), ...(set.store && { '': () => leave(home), popular: () => leave(home + 'popular'), c: () => leave(link('c', rest[0])), s: () => leave(home + 'search?q=' + encodeURIComponent(rest[0])), p: () => leave(link('p', rest[0])) }), cart, wishes, checkout: () => checkout(...rest), orders, o: () => order(rest[0]),
+      admin: async () => (await import('./admin.js')).admin(rest) }[page] || (() => { throw new Error(t('Page not found')); }))();
+const way = hash => hash.replace(/^#\/?/, '').split('/').map(part => { try { return decodeURIComponent(part); } catch { return part; } });
+// warm: views that are loaded when somebody points at a link, kept for 10 seconds; a change empties it.
+const warm = new Map();
+const ahead = e => {
+  const hash = e.target.closest?.('a[href^="#/"]')?.hash, [page, ...rest] = way(hash || '');
+  if (!hash || hash === location.hash || warm.get(hash)?.until > Date.now() || !['cart', 'wishes', 'orders', 'o', 'admin', ...(set.store ? [] : ['', 'popular', 'c', 'p'])].includes(page) || set.staff && page !== 'admin') return;
+  const paint = view(page, rest); paint.catch(() => warm.delete(hash));
+  warm.set(hash, { paint, until: Date.now() + 10000 });
+};
+for (const kind of ['pointerover', 'pointerdown', 'focusin']) document.addEventListener(kind, ahead, { passive: true });
+document.addEventListener('nz-saved', () => warm.clear());
+
 let visit = 0;
 export async function go() {
-  const mine = ++visit, [page, ...rest] = location.hash.replace(/^#\/?/, '').split('/').map(part => { try { return decodeURIComponent(part); } catch { return part; } });
+  const mine = ++visit, [page, ...rest] = way(location.hash);
   document.querySelector('#search input').value = page === 's' ? rest[0] : '';
   if (set.staff && page !== 'admin') { location.replace('#/admin'); return; }
   try {
-    const paint = await ({ '': () => shelf({}), popular: () => shelf({ popular: true }), c: () => shelf({ category: rest[0] }), s: () => shelf({ q: rest[0] }), p: () => product(rest[0]), ...(set.store && { '': () => leave(home), popular: () => leave(home + 'popular'), c: () => leave(link('c', rest[0])), s: () => leave(home + 'search?q=' + encodeURIComponent(rest[0])), p: () => leave(link('p', rest[0])) }), cart, wishes, checkout: () => checkout(...rest), orders, o: () => order(rest[0]),
-      admin: async () => (await import('./admin.js')).admin(rest) }[page] || (() => { throw new Error(t('Page not found')); }))();
+    const early = warm.get(location.hash);
+    warm.delete(location.hash);
+    const paint = early?.until > Date.now() && await early.paint.catch(() => null) || await view(page, rest);
     if (mine !== visit) return;
     document.body.className = page === 'admin' ? 'desk' : '';
     paint();
