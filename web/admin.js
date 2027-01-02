@@ -99,19 +99,25 @@ async function product(id) {
       const step = (by, text, label) => h('button', { type: 'button', 'data-by': String(by), 'aria-label': t(label), disabled: !shots[i + by], onclick: () => { move(s, i + by); grid.children[i + by].querySelector(`[data-by="${by}"]`).focus(); } }, text);
       return h('li', { draggable: true, 'aria-busy': String(!s.url), ondragstart: e => { held = s; e.dataTransfer.setData('text/plain', ''); }, ondragend: () => { held = null; },
         ondragover: e => { if (held) e.preventDefault(); }, ondrop: e => { if (held) { e.preventDefault(); move(held, i); } } },
-      face(s), !i && h('b', {}, t('Main picture')), h('div', {}, step(-1, '‹', 'Move to the front'), step(1, '›', 'Move to the back'), h('button', { type: 'button', 'aria-label': t('Remove'), onclick: () => { shots.splice(i, 1); paint(); } }, '✕')));
+      face(s), !i && h('b', {}, t('Main picture')), h('div', {}, step(-1, '‹', 'Move to the front'), step(1, '›', 'Move to the back'), set.files && h('button', { type: 'button', 'aria-label': t('Move and zoom'), title: t('Move and zoom'), disabled: !s.url || !s.local && !s.url.startsWith(set.files + '/'), onclick: run(() => adjust(s)) }, '✎'), h('button', { type: 'button', 'aria-label': t('Remove'), onclick: () => { shots.splice(i, 1); paint(); } }, '✕')));
     }));
     for (const row of rows.children) { row.draw(); row.querySelector('[data-name=name]').required = rows.children.length > 1; }
     each.hidden = shots.length < 2;
   };
+  // adjust: moves and zooms a picture, always from the first one that was chosen.
+  const adjust = async s => {
+    const { crop } = await import(set.files + '/crop.js'), old = { local: s.local, url: s.url }, file = await crop(s.first ||= s.local || s.url, { whole: true });
+    if (!file) return;
+    s.local = URL.createObjectURL(file); s.url = ''; queue = queue.then(() => send(s, file, old)); paint();
+  };
   const room = () => { if (shots.length >= 20) throw new Error(t('20 pictures at most')); };
-  const send = async (s, file) => {
+  const send = async (s, file, old) => {
     try {
       const body = new FormData(); body.append('file', file);
       const answer = await fetch(set.files + '?public=1', { method: 'POST', body, headers: { Accept: 'application/json' } }), out = await answer.json().catch(() => ({}));
       if (!answer.ok) throw new Error(t(out.error || 'Something went wrong, try again'));
       s.url = out.url;
-    } catch (error) { lost = file.name + ': ' + error.message; shots = shots.filter(one => one !== s); say(lost, true); }
+    } catch (error) { lost = file.name + ': ' + error.message; if (old) Object.assign(s, old); else shots = shots.filter(one => one !== s); say(lost, true); }
     paint();
   };
   // upload: a field for new pictures; added gets the first one.
