@@ -35,7 +35,6 @@
   "Hide it in the shop": "Ẩn khỏi cửa hàng",
   "History": "Lịch sử",
   "How many come in? Use -3 to take 3 away.": "Nhập thêm bao nhiêu? Dùng -3 để bớt 3.",
-
   "In stock": "Còn hàng",
   "Inside": "Nằm trong",
   "Look at the products": "Xem sản phẩm",
@@ -82,7 +81,6 @@
   "The cart is empty.": "Giỏ hàng trống.",
   "Total": "Tổng cộng",
   "Tracking number": "Mã vận đơn",
-
   "Date": "Ngày",
   "Phone": "Điện thoại",
   "House, street, or a place near it": "Số nhà, đường, hoặc nơi ở gần",
@@ -214,7 +212,6 @@
   "Move to the back": "Chuyển ra sau",
   "20 pictures at most": "Tối đa 20 ảnh",
   "Drop pictures here, or press to choose": "Thả ảnh vào đây hoặc bấm để chọn",
-  "You can choose many at one time": "Bạn có thể chọn nhiều ảnh cùng lúc",
   "This link does not open a picture. Use the address of the picture, not of the page.": "Liên kết này không mở ra ảnh. Hãy dùng địa chỉ của ảnh, không phải của trang.",
   "Link of one picture": "Liên kết của một ảnh",
   "Add": "Thêm",
@@ -225,5 +222,6 @@
   "One option for each picture": "Mỗi ảnh một lựa chọn",
   "Pictures": "Ảnh",
   "Add image link": "Thêm liên kết ảnh",
-  "The same shirt in 5 colors is one product with 5 options. Give each color its own picture, buyers see it when they pick the color.": "Cùng một chiếc áo có 5 màu là một sản phẩm với 5 lựa chọn. Hãy đặt ảnh riêng cho từng màu, người mua sẽ thấy ảnh khi chọn màu đó."
+  "The same shirt in 5 colors is one product with 5 options. Give each color its own picture, buyers see it when they pick the color.": "Cùng một chiếc áo có 5 màu là một sản phẩm với 5 lựa chọn. Hãy đặt ảnh riêng cho từng màu, người mua sẽ thấy ảnh khi chọn màu đó.",
+  "Help": "Trợ giúp"
 }

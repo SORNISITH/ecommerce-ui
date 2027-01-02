@@ -35,7 +35,6 @@
   "Hide it in the shop": "在店铺中隐藏",
   "History": "历史记录",
   "How many come in? Use -3 to take 3 away.": "进货多少？用 -3 表示减去 3。",
-
   "In stock": "有货",
   "Inside": "上级分类",
   "Look at the products": "查看商品",
@@ -82,7 +81,6 @@
   "The cart is empty.": "购物车是空的。",
   "Total": "总计",
   "Tracking number": "运单号",
-
   "Date": "日期",
   "Phone": "电话",
   "House, street, or a place near it": "门牌号、街道，或附近的地点",
@@ -214,7 +212,6 @@
   "Move to the back": "后移",
   "20 pictures at most": "最多 20 张图片",
   "Drop pictures here, or press to choose": "将图片拖到这里，或点击选择",
-  "You can choose many at one time": "可以一次选择多张",
   "This link does not open a picture. Use the address of the picture, not of the page.": "此链接无法打开图片。请使用图片地址，而不是网页地址。",
   "Link of one picture": "一张图片的链接",
   "Add": "添加",
@@ -225,5 +222,6 @@
   "One option for each picture": "每张图片一个选项",
   "Pictures": "图片",
   "Add image link": "添加图片链接",
-  "The same shirt in 5 colors is one product with 5 options. Give each color its own picture, buyers see it when they pick the color.": "同款衬衫有 5 种颜色，就是一个商品、5 个选项。请为每种颜色设置图片，买家选择颜色时就会看到。"
+  "The same shirt in 5 colors is one product with 5 options. Give each color its own picture, buyers see it when they pick the color.": "同款衬衫有 5 种颜色，就是一个商品、5 个选项。请为每种颜色设置图片，买家选择颜色时就会看到。",
+  "Help": "帮助"
 }

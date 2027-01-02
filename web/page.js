@@ -52,6 +52,12 @@ export const picture = (url, name, width = 400) => {
   const small = set.files && url.startsWith(set.files + '/') ? `${url}?w=${width}` : url;
   return h('img', { class: 'pic', src: small, alt: name, loading: 'lazy' });
 };
+// tip: a "?" that opens an explanation.
+let tips = 0;
+export const tip = (...texts) => {
+  const id = 'tip' + ++tips;
+  return [' ', h('button', { type: 'button', class: 'q', popovertarget: id, 'aria-label': t('Help') }, '?'), h('div', { id, class: 'tip', popover: 'auto' }, texts.map(text => h('p', {}, text)))];
+};
 // box: a panel with a grey head.
 export const box = (title, ...children) => h('section', { class: 'panel' }, h('h2', {}, title), h('div', { class: 'in' }, children));
 let guest = false;
@@ -183,9 +189,8 @@ const known = { name: 'name', phone: 'tel', line: 'street-address', district: 'a
 async function checkout(won, seller) {
   if (set.id_check) {
     const { status, reason } = await api('GET', '/' + set.id_check);
-    if (status !== 'waiting' && status !== 'passed') return () => show(t('First show who you are'), box(t('ID card'),
-      h('p', {}, t('Send your ID card one time: front, back and a photo of you. Then you can order at once.')), reason && h('p', { class: 'bad' }, reason),
-      h('p', { class: 'muted' }, t('Only our staff sees the pictures. They are encrypted, and deleted after we have looked at them.')),
+    if (status !== 'waiting' && status !== 'passed') return () => show(t('First show who you are'), box([t('ID card'), tip(t('Send your ID card one time: front, back and a photo of you. Then you can order at once.'), t('Only our staff sees the pictures. They are encrypted, and deleted after we have looked at them.'))],
+      reason && h('p', { class: 'bad' }, reason),
       h('a', { class: 'btn primary', href: `${set.id_page}?back=${encodeURIComponent(location.pathname + location.hash)}#check` }, t('Send my ID card'))));
   }
   const from = won === 'from' && set.sellers ? { seller: seller || '' } : {};

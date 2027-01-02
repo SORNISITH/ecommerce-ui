@@ -1,4 +1,4 @@
-import { set, t, h, money, date, say, api, run, show, box, picture, more, state, details, go, forgetCategories, mayManage, shopOf, shopLink } from './page.js';
+import { set, t, h, money, date, say, api, run, show, box, tip, picture, more, state, details, go, forgetCategories, mayManage, shopOf, shopLink } from './page.js';
 
 let pages = [];
 const tabs = now => !set.staff && h('nav', { class: 'tabs' }, [['', 'Orders'], ['sales', 'Sales'], ['products', 'Products'], ['checks', 'Product checks'], ['categories', 'Categories'], ['coupons', 'Coupons']].filter(([path]) => pages.includes(path || 'orders')).map(([path, name]) => h('a', { href: '#/admin/' + path, 'aria-current': path === now ? 'page' : null }, t(name))), pages.filter(page => page.url).map(page => h('a', { href: page.url }, t(page.name))));
@@ -58,7 +58,7 @@ async function products() {
   const body = h('tbody');
   const pages = more(cursor => api('GET', '/admin/products?cursor=' + cursor), body, p => h('tr', {}, h('td', {}, picture(p.images[0], p.name, 200)), h('td', {}, h('a', { href: '#/admin/p/' + p.id }, p.name), p.hidden && h('div', { class: 'muted' }, t('hidden')), checkNote(p)), h('td', { class: 'num' + (p.stock < 1 ? ' bad' : '') }, p.stock), h('td', { class: 'num price' }, money(p.price_cents))));
   await pages.add();
-  return () => show(t('Products'), tabs('products'), h('a', { class: 'btn primary', href: '#/admin/p/new' }, t('New product')), set.excel && h('details', { class: 'panel' }, h('summary', { class: 'in' }, t('Change many products with Excel')), h('div', { class: 'in' }, h('p', {}, h('a', { class: 'btn', href: set.excel }, t('Download my products'))), h('p', { class: 'muted' }, t('Change the file and send it back. A row with a known SKU changes that product, a new SKU makes a new one. Write how many came in under "add stock". Nothing is deleted.')),
+  return () => show(t('Products'), tabs('products'), h('a', { class: 'btn primary', href: '#/admin/p/new' }, t('New product')), set.excel && h('details', { class: 'panel' }, h('summary', { class: 'in' }, t('Change many products with Excel')), h('div', { class: 'in' }, h('p', {}, h('a', { class: 'btn', href: set.excel }, t('Download my products')), tip(t('Change the file and send it back. A row with a known SKU changes that product, a new SKU makes a new one. Write how many came in under "add stock". Nothing is deleted.'))),
     h('label', {}, t('Send the file (.xlsx or .csv)'), h('input', { type: 'file', accept: '.xlsx,.csv,.tsv', onchange: run(async e => {
       const file = e.target.files[0], body = new FormData(); body.append('file', file); e.target.value = '';
       // The server checks it too, so a browser that cannot do it only sends the file.
@@ -114,7 +114,7 @@ async function product(id) {
     } catch (error) { lost = file.name + ': ' + error.message; shots = shots.filter(one => one !== s); say(lost, true); }
     paint();
   };
-  const drop = set.files && h('label', { class: 'drop' }, t('Drop pictures here, or press to choose'), h('small', {}, t('You can choose many at one time')), h('input', { type: 'file', accept: 'image/*', multiple: true, onchange: run(async e => {
+  const drop = set.files && h('label', { class: 'drop' }, t('Drop pictures here, or press to choose'), h('input', { type: 'file', accept: 'image/*', multiple: true, onchange: run(async e => {
     const files = [...e.target.files]; e.target.value = '';
     for (const file of files) { room(); const s = { local: URL.createObjectURL(file) }; shots.push(s); queue = queue.then(() => send(s, file)); paint(); }
   }) }));
@@ -167,7 +167,7 @@ async function product(id) {
   }) }, box(t('Product'), h('label', {}, t('Name'), h('input', { name: 'name', value: p.name, required: true, maxlength: 200 })),
   h('div', { class: 'pair' }, h('label', {}, t('Brand'), h('input', { name: 'brand', value: p.brand, maxlength: 200 })), h('label', {}, t('Category'), h('select', { name: 'category' }, h('option', { value: '' }, '–'), categories.map(c => h('option', { value: c.id, selected: c.id === p.category_id }, c.name))))),
   h('label', {}, t('Description'), h('textarea', { name: 'description' }, p.description)), h('b', {}, t('Pictures')), drop, grid, links, h('button', { type: 'button', onclick: addLink }, '+ ' + t('Add image link'))),
-  box(t('Options'), h('p', { class: 'muted' }, t('The same shirt in 5 colors is one product with 5 options. Give each color its own picture, buyers see it when they pick the color.')), table(['', 'Option', 'SKU', 'Condition', 'Price', 'Old price', 'Stock', ''], rows), h('p', {}, h('button', { type: 'button', onclick: () => { addRow({ name: '', sku: '', stock: 0, price_cents: 0, was_cents: 0 }); paint(); } }, t('Add an option')), ' ', each)),
+  box([t('Options'), tip(t('The same shirt in 5 colors is one product with 5 options. Give each color its own picture, buyers see it when they pick the color.'))], table(['', 'Option', 'SKU', 'Condition', 'Price', 'Old price', 'Stock', ''], rows), h('p', {}, h('button', { type: 'button', onclick: () => { addRow({ name: '', sku: '', stock: 0, price_cents: 0, was_cents: 0 }); paint(); } }, t('Add an option')), ' ', each)),
   h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'hide', checked: !!p.hidden }), t('Hide it in the shop')),
   h('div', { class: 'row end' }, h('button', { class: 'primary' }, t('Save')), !fresh && h('button', { class: 'bad', type: 'button', onclick: run(async () => { if (confirm(t('Delete this product?'))) { await api('DELETE', '/admin/products/' + p.id); location.hash = '#/admin/products'; } }) }, t('Delete'))));
   return () => show(fresh ? t('New product') : p.name, tabs('products'), checkText(p) && h('div', { class: 'panel in' }, checkNote(p)), form);

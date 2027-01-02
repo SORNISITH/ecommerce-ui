@@ -35,7 +35,6 @@
   "Move to the back": "រំកិលទៅក្រោយ",
   "20 pictures at most": "រូបភាពច្រើនបំផុត 20",
   "Drop pictures here, or press to choose": "ទម្លាក់រូបភាពនៅទីនេះ ឬចុចដើម្បីជ្រើសរើស",
-  "You can choose many at one time": "អ្នកអាចជ្រើសរើសរូបភាពច្រើនក្នុងពេលតែមួយ",
   "This link does not open a picture. Use the address of the picture, not of the page.": "តំណនេះមិនបើករូបភាពទេ។ សូមប្រើអាសយដ្ឋានរបស់រូបភាព មិនមែនរបស់ទំព័រទេ។",
   "Link of one picture": "តំណរូបភាពមួយ",
   "Add": "បន្ថែម",
@@ -46,5 +45,6 @@
   "One option for each picture": "ជម្រើសមួយសម្រាប់រូបភាពនីមួយៗ",
   "Pictures": "រូបភាព",
   "Add image link": "បន្ថែមតំណរូបភាព",
-  "The same shirt in 5 colors is one product with 5 options. Give each color its own picture, buyers see it when they pick the color.": "អាវម៉ូដដូចគ្នាមាន 5 ពណ៌ គឺជាទំនិញតែមួយដែលមាន 5 ជម្រើស។ សូមដាក់រូបភាពឱ្យពណ៌នីមួយៗ អ្នកទិញនឹងឃើញវានៅពេលជ្រើសរើសពណ៌នោះ។"
+  "The same shirt in 5 colors is one product with 5 options. Give each color its own picture, buyers see it when they pick the color.": "អាវម៉ូដដូចគ្នាមាន 5 ពណ៌ គឺជាទំនិញតែមួយដែលមាន 5 ជម្រើស។ សូមដាក់រូបភាពឱ្យពណ៌នីមួយៗ អ្នកទិញនឹងឃើញវានៅពេលជ្រើសរើសពណ៌នោះ។",
+  "Help": "ជំនួយ"
 }
